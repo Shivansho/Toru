@@ -16,6 +16,7 @@ export default function CollegeSettingsAdmin() {
   const [versions, setVersions] = useState<any[]>([]);
 
   // Form State
+  const [courses, setCourses] = useState('');
   const [domains, setDomains] = useState('');
   const [studentPattern, setStudentPattern] = useState('');
   const [staffPattern, setStaffPattern] = useState('');
@@ -39,6 +40,11 @@ export default function CollegeSettingsAdmin() {
     if (res.ok) {
       const data = await res.json();
       setSettings(data);
+      setCourses(
+        Object.entries(data.programmeLengths)
+          .map(([code, years]) => code + '=' + years)
+          .join(', '),
+      );
       setVersions(data.settingsVersions || []);
 
       setDomains(data.domains.join(', '));
@@ -58,6 +64,20 @@ export default function CollegeSettingsAdmin() {
     setError('');
     setMsg('');
 
+    const entries = courses
+      .toLowerCase()
+      .split(',')
+      .map((pair) => pair.trim());
+    if (!entries.every((pair) => /^[a-z]{1,16}=([1-9]|10)$/.test(pair))) {
+      setError('Enter branch and years, for example cs=4, cse=4');
+      return;
+    }
+    const programmeLengths = Object.fromEntries(
+      entries.map((pair) => {
+        const [code, years] = pair.split('=');
+        return [code, Number(years)];
+      }),
+    );
     const payload = {
       domains: domains
         .split(',')
@@ -69,7 +89,7 @@ export default function CollegeSettingsAdmin() {
         .split('\n')
         .map((s) => s.trim())
         .filter(Boolean),
-      programmeLengths: settings?.programmeLengths || {},
+      programmeLengths,
       matcherSettings: { timeoutSecs: Number(timeoutSecs), minPoolSize: Number(minPoolSize) },
       retentionSettings: {
         globalMessages: Number(globalMessagesRet),
@@ -165,6 +185,16 @@ export default function CollegeSettingsAdmin() {
             className="bg-white dark:bg-slate-900 p-6 rounded shadow border border-slate-200 dark:border-slate-800 space-y-4"
           >
             <h2 className="text-xl font-bold mb-4">Configuration</h2>
+            <label className="block text-xs font-bold text-slate-500">
+              BRANCHES AND COURSE LENGTHS IN YEARS
+              <input
+                value={courses}
+                required
+                onChange={(e) => setCourses(e.target.value)}
+                placeholder="cs=4, cse=4"
+                className="block w-full mt-2 bg-slate-100 dark:bg-slate-950 border border-slate-800 rounded px-3 py-2 text-base"
+              />
+            </label>
 
             <div>
               <label className="block text-xs font-bold text-slate-400 mb-1">

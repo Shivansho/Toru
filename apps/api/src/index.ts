@@ -28,7 +28,8 @@ const logger = pino({
   ],
 });
 const app = express();
-if (process.env.TRUSTED_PROXY) app.set('trust proxy', process.env.TRUSTED_PROXY);
+if (process.env.TRUSTED_PROXY)
+  app.set('trust proxy', process.env.TRUSTED_PROXY === '1' ? 1 : process.env.TRUSTED_PROXY);
 if (process.env.SENTRY_DSN)
   Sentry.init({
     dsn: process.env.SENTRY_DSN,
@@ -57,10 +58,25 @@ app.use((_req, res, next) => {
   next();
 });
 app.use(csrfProtection);
-app.use(pinoHttp({ logger }));
+app.use(
+  pinoHttp({
+    logger,
+    serializers: {
+      req: (req) => ({ id: req.id, method: req.method }),
+      res: (res) => ({ statusCode: res.statusCode }),
+    },
+  }),
+);
 
 app.get('/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
+});
+
+const db = new PrismaClient();
+app.get('/ready', (_req, res) => {
+  Promise.all([db.$queryRaw`SELECT 1`, redisClient.ping()])
+    .then(() => res.json({ status: 'ready' }))
+    .catch(() => res.status(503).json({ status: 'unavailable' }));
 });
 
 app.use('/auth', authRoutes);
@@ -80,7 +96,6 @@ const PORT = process.env.PORT || 4000;
 let server: ReturnType<typeof httpServer.listen>;
 
 if (process.env.NODE_ENV !== 'test') {
-  const db = new PrismaClient();
   refreshWordlists(db)
     .then(() => {
       setInterval(

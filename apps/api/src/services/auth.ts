@@ -1,15 +1,8 @@
 import { SESSION_SECRET } from '../config';
 import crypto from 'crypto';
-import cryptoRandomString from 'crypto-random-string';
 import { redisClient } from '../redis';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
 const SESSION_EXPIRY = 60 * 60 * 2; // 2 hours
-
-export function generateOtp(): string {
-  return cryptoRandomString({ length: 6, type: 'numeric' });
-}
 
 export function hashOtp(code: string, context: string): string {
   return crypto
@@ -61,6 +54,7 @@ export const sessionCookie = {
   maxAge: SESSION_EXPIRY * 1000,
 };
 export type Pending = {
+  passwordHash: string;
   collegeId: string;
   emailHash: string;
   emailEncrypted: string;

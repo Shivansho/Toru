@@ -16,7 +16,7 @@ const SettingsSchema = z.object({
   domains: z.array(z.string()),
   studentPattern: z.string(),
   staffPattern: z.string(),
-  programmeLengths: z.record(z.string(), z.number()),
+  programmeLengths: z.record(z.string().regex(/^[a-z]{1,16}$/), z.number().int().min(1).max(10)),
   retentionSettings: z.object({
     globalMessages: z.number().min(1),
     chatSessions: z.number().min(1),

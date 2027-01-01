@@ -105,7 +105,7 @@ router.get(
       orderBy: { createdAt: 'desc' },
       take: format === 'csv' ? 1000 : take,
       skip: format === 'csv' ? 0 : skip,
-      include: { admin: { select: { role: true, emailHash: true } } },
+      include: { admin: { select: { role: true } } },
     });
 
     if (format === 'csv') {

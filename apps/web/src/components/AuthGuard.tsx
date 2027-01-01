@@ -19,7 +19,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     router = useRouter();
   const [state, set] = useState<{ path: string; user: Student | null } | null>(null);
   const [error, fail] = useState(false);
-  const publicRoute = path.startsWith('/admin') || path.startsWith('/legal/');
+  const publicRoute = path === '/account' || path.startsWith('/admin') || path.startsWith('/legal/');
   useEffect(() => {
     if (publicRoute) return;
     const controller = new AbortController();

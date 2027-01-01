@@ -2,16 +2,16 @@
 
 Toru is an 18+ mobile-friendly campus chat web app. Students verify their college email, choose a random alias, join a campus room and match one to one. Other students see an alias. The platform retains the encrypted email for account safety.
 
-**Start here** · [Run locally](docs/RUN_LOCALLY.md) · [Run tests](docs/TESTING.md) · [Deployment checklist](docs/DEPLOYMENT.md)
+**Start here** · [Run locally](docs/RUN_LOCALLY.md) · [Run tests](docs/TESTING.md) · [Self-host for GLA](docs/DEPLOYMENT.md) · [Authentication](docs/AUTHENTICATION.md)
 
 ## Implemented on this branch
 
 - Next.js student and admin screens, Express API, Socket.IO, PostgreSQL and Redis.
-- College and cohort validation, email OTP, age gate, alias and versioned consent. New student registration stays in Redis for up to ten minutes before the age check. Successful verification creates a two-hour session.
+- College and cohort validation, one-time email verification link, password login and recovery, age gate, alias and versioned consent. New student registration stays in Redis for up to ten minutes before the age check. Successful verification creates a two-hour session.
 - Campus messages, one-to-one matching, typing, recent chats, reporting, blocking and session logout. The server encrypts private messages at rest. Campus messages are stored as text.
-- Separate admin login with email delivery, optional authenticator verification, role checks, moderation, settings and audit records.
+- Separate owner login with a generated password, optional authenticator verification, role checks, moderation, settings and audit records.
 
-The release is a development build. Use demo accounts until campus settings, legal content, operations and staging verification are complete.
+The self-hosted pilot defaults to GLA University, cs and cse, four years each. Verify your mail service, campus settings, notices, backups and moderation process before admitting students.
 
 ## Original product specification
 

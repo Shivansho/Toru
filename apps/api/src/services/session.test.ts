@@ -42,7 +42,7 @@ describe('1-on-1 Session Flow', () => {
         programme: 'cs',
         ageVerified: true,
         consents: {
-          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.1' })),
         },
         profile: { create: { alias: 'AliasA' } },
       },
@@ -59,7 +59,7 @@ describe('1-on-1 Session Flow', () => {
         programme: 'cs',
         ageVerified: true,
         consents: {
-          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.1' })),
         },
         profile: { create: { alias: 'AliasB' } },
       },

@@ -57,7 +57,14 @@ model College {
     settingsVersions CollegeSettingsVersion[]
 }
 
+model StudentCredential {
+  userId String @id
+  passwordHash String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 model User {
+  credential StudentCredential?
   id                String            @id @default(uuid())
   collegeId         String
   emailEncrypted    String

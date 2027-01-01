@@ -86,7 +86,7 @@ export default function Chat() {
   }
   useEffect(() => {
     const s = io(
-      process.env.NEXT_PUBLIC_API_URL ||
+      location.protocol === 'https:' ? location.origin : process.env.NEXT_PUBLIC_API_URL ||
         (location.hostname === 'localhost' || location.hostname === '127.0.0.1'
           ? location.origin.replace(':3000', ':4000')
           : location.origin),

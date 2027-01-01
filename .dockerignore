@@ -8,3 +8,7 @@
 **/test-results
 *.dump
 *.log
+
+backups
+.env*
+**/*.tsbuildinfo

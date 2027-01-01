@@ -6,8 +6,10 @@ import crypto from 'crypto';
 import { requireAdmin, requireRole } from '../middleware/admin';
 import { generateSecret, generateURI } from 'otplib';
 import { validTotp } from '../services/totp';
-import { issueOtp, redeemOtp, emailInput, otpInput } from '../services/otp';
-import { requestOtpLimiter, verifyOtpLimiter, adminStepLimiter } from '../middleware/rateLimiter';
+import { emailInput } from '../services/otp';
+import { passwordInput, matchesPassword } from '../services/password';
+import { z } from 'zod';
+import { loginLimiter, adminStepLimiter } from '../middleware/rateLimiter';
 import { hashEmail, encrypt } from '../crypto';
 import { DATA_ENCRYPTION_KEY, EMAIL_HASH_PEPPER } from '../config';
 import adminReportsRoutes from './admin_reports';
@@ -19,39 +21,22 @@ const router = Router();
 const prisma = new PrismaClient();
 
 router.post(
-  '/auth/request-otp',
-  requestOtpLimiter,
-  route(async (req: Request, res: Response) => {
-    const email = emailInput.safeParse(req.body?.email);
-    if (!email.success) return res.status(400).json({ error: 'Enter a valid email.' });
-    const emailHash = hashEmail(email.data, EMAIL_HASH_PEPPER);
-    if (await prisma.admin.findUnique({ where: { emailHash } }))
-      await issueOtp(email.data, 'admin:' + emailHash);
-    return res.json({ message: 'If this address is eligible, a code is on its way.' });
-  }),
-);
-router.post(
-  '/auth/verify-otp',
-  verifyOtpLimiter,
-  route(async (req: Request, res: Response) => {
-    const email = emailInput.safeParse(req.body?.email),
-      code = otpInput.safeParse(req.body?.code);
-    if (!email.success || !code.success)
-      return res.status(400).json({ error: 'Check your email and code.' });
-    const emailHash = hashEmail(email.data, EMAIL_HASH_PEPPER);
+  '/auth/login',
+  loginLimiter,
+  route(async (req, res) => {
+    const input = z
+      .object({ email: emailInput, password: passwordInput, totp: z.string().max(6).optional() })
+      .safeParse(req.body);
+    if (!input.success) return res.status(401).json({ error: 'Check your credentials.' });
+    const emailHash = hashEmail(input.data.email, EMAIL_HASH_PEPPER);
+    const owner = hashEmail(process.env.ADMIN_BOOTSTRAP_EMAIL || '', EMAIL_HASH_PEPPER);
     const admin = await prisma.admin.findUnique({ where: { emailHash } });
-    if (
-      !admin ||
-      !(await redeemOtp(
-        'admin:' + emailHash,
-        code.data,
-        !admin.totpEnabled || validTotp(admin.totpSecret, req.body.totp),
-      ))
-    ) {
-      return res
-        .status(401)
-        .json({ error: 'Check the email code and your authenticator code if enrolled.' });
-    }
+    const valid = await matchesPassword(
+      input.data.password,
+      emailHash === owner ? process.env.ADMIN_PASSWORD_HASH : undefined,
+    );
+    if (!admin || !valid || (admin.totpEnabled && !validTotp(admin.totpSecret, input.data.totp)))
+      return res.status(401).json({ error: 'Check your password and authenticator code if enrolled.' });
     // Issue short-lived admin session (1 hour)
     const sessionId = crypto.randomUUID();
     await redisClient.set(`admin_session:${sessionId}`, admin.id, 'EX', 3600);

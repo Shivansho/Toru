@@ -1,19 +1,10 @@
 export const LEGAL_VERSIONS = {
-  terms: 'v1.0',
-  privacy: 'v1.0',
-  guidelines: 'v1.0',
+  terms: 'v1.1',
+  privacy: 'v1.1',
+  guidelines: 'v1.1',
 };
 
 export const LEGAL_CONFIG = {
-  grievanceOfficer: {
-    name: '[LAWYER TO COMPLETE]',
-    address: '[LAWYER TO COMPLETE]',
-    email: '[LAWYER TO COMPLETE]',
-    responseTimes: {
-      acknowledgment: '24 hours',
-      resolution: '15 days',
-    },
-  },
   chatNotices: {
     startBanner: 'Identity is hidden from other users, but logged for safety. Be respectful.',
     reportReminder: 'This chat can be reported. Any rule violations may result in sanctions.',

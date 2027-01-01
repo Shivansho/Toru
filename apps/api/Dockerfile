@@ -12,4 +12,4 @@ WORKDIR /app/apps/api
 ENV NODE_ENV=production
 USER node
 EXPOSE 4000
-CMD ["node","--import","tsx","src/index.ts"]
+CMD ["sh","-ec","node ../../node_modules/prisma/build/index.js migrate deploy --schema ../../prisma/schema.prisma && node --import tsx src/bootstrap.ts && exec node --import tsx src/index.ts"]

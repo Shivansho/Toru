@@ -1,3 +1,5 @@
+> Historical design notes. The current release uses email links and passwords. See [authentication](AUTHENTICATION.md) and [the setup guide](DEPLOYMENT.md) for the implemented flows.
+
 > This file records the early design walkthrough. For the current code and setup, see [the project overview](../README.md), [security](../SECURITY.md) and [local setup](RUN_LOCALLY.md).
 
 # How Toru Was Built: A Step-by-Step Developer Guide

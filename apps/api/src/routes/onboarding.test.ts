@@ -168,14 +168,14 @@ describe('Onboarding Endpoints', () => {
       await request(app)
         .post('/onboarding/consent')
         .set('Cookie', [`sessionId=${sessionAlias}`])
-        .send({ document: 'terms', version: 'v1.0' });
+        .send({ document: 'terms', version: 'v1.1' });
       
       const res1 = await request(app).get('/auth/me').set('Cookie', [`sessionId=${sessionAlias}`]);
       expect(res1.body.hasConsented).toBe(false); // Still missing privacy and guidelines
 
       // Consent to rest
-      await request(app).post('/onboarding/consent').set('Cookie', [`sessionId=${sessionAlias}`]).send({ document: 'privacy', version: 'v1.0' });
-      await request(app).post('/onboarding/consent').set('Cookie', [`sessionId=${sessionAlias}`]).send({ document: 'guidelines', version: 'v1.0' });
+      await request(app).post('/onboarding/consent').set('Cookie', [`sessionId=${sessionAlias}`]).send({ document: 'privacy', version: 'v1.1' });
+      await request(app).post('/onboarding/consent').set('Cookie', [`sessionId=${sessionAlias}`]).send({ document: 'guidelines', version: 'v1.1' });
 
       const res2 = await request(app).get('/auth/me').set('Cookie', [`sessionId=${sessionAlias}`]);
       expect(res2.body.hasConsented).toBe(true);

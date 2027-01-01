@@ -2,7 +2,7 @@ import { route } from '../route';
 import { readPending, createSession, sessionCookie } from '../services/auth';
 import { LEGAL_VERSIONS } from '@shared/core';
 import { Router, Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { requireAuth } from '../middleware/auth';
 import { redisClient } from '../redis';
 import { validateYearCorrection } from '@shared/core';
@@ -92,13 +92,16 @@ router.post(
       )
         return res.sendStatus(403);
       if (!(await redisClient.del('pending:' + req.cookies.sessionId))) return res.sendStatus(401);
-      const created = await prisma.user.upsert({
-        where: { emailHash: pending.emailHash },
-        create: { ...pending, ageVerified: true, ageVerifiedAt: new Date() },
-        update: {},
+      const { passwordHash, ...identity } = pending;
+      if (!passwordHash) return res.sendStatus(401);
+      const created = await prisma.user.create({
+        data: { ...identity, ageVerified:true, ageVerifiedAt:new Date(),
+          verificationLevel:'COLLEGE_VERIFIED', credential:{create:{passwordHash}} },
+      }).catch((err:unknown) => {
+        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code==='P2002') return null;
+        throw err;
       });
-      if (created.collegeId !== pending.collegeId || created.status !== 'ACTIVE')
-        return res.sendStatus(403);
+      if (!created) return res.status(409).json({error:'Please sign in again.'});
       res.cookie('sessionId', await createSession(created.id), sessionCookie);
     } else
       await prisma.user.update({

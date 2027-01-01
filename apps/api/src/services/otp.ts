@@ -1,25 +1,10 @@
 import { PrismaClient } from '@prisma/client';
-import { generateOtp, hashOtp, verifyOtpHash } from './auth';
-import { sendOtpEmail } from '../mailer';
+import { verifyOtpHash } from './auth';
 import { z } from 'zod';
 const db = new PrismaClient();
 export const emailInput = z.string().trim().max(254).email().toLowerCase();
 export const otpInput = z.string().regex(/^\d{6}$/);
-export async function issueOtp(email: string, key: string) {
-  const code = generateOtp();
-  const fields = { codeHash: hashOtp(code, key), expiresAt: new Date(Date.now() + 600000), attempts: 0 };
-  await db.otpCode.upsert({
-    where: { emailHash: key },
-    update: fields,
-    create: { emailHash: key, ...fields },
-  });
-  try {
-    await sendOtpEmail(email, code);
-  } catch {
-    await db.otpCode.deleteMany({ where: { emailHash: key, codeHash: fields.codeHash } });
-    throw Error('Email delivery unavailable');
-  }
-}
+// Legacy step-up records are separate from student and owner sign-in.
 export async function redeemOtp(emailHash: string, code: string, secondFactor = true) {
   const record = await db.otpCode.findUnique({ where: { emailHash } });
   if (!record) return false;

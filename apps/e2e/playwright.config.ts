@@ -5,7 +5,8 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: process.env.E2E_LOCAL_TLS ? 'https://localhost:8443' : 'http://localhost:3000',
+    ignoreHTTPSErrors: !!process.env.E2E_LOCAL_TLS,
     trace: 'off',
     video: 'off',
     screenshot: 'off',

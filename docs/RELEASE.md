@@ -4,7 +4,7 @@ This document must be reviewed before deploying a new major version of Toru to p
 
 ## 1. Legal and Compliance
 - [ ] **Privacy Policy & Terms of Service**: Verify that the latest versions of the legal documents are correctly linked and accessible in the Web UI.
-- [ ] **Grievance Officer Page**: Ensure the Grievance Officer contact details (required for social platforms in India) are up-to-date and the `/grievance` page is accessible to both authenticated and unauthenticated users.
+- [ ] **Grievance Officer Page**: Ensure the Grievance Officer contact details (required for social platforms in India) are up-to-date and the `/legal/grievance-officer` page is accessible to both authenticated and unauthenticated users.
 - [ ] **Data Retention Compliance**: Confirm that no fields capturing actual identity (e.g., precise Date of Birth, real names, unhashed emails in logs) were introduced in the release. 
 
 ## 2. Testing and CI Verification

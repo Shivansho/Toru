@@ -23,7 +23,13 @@ function limiter(prefix: string, limit: number, keyGenerator: (req: Request) => 
 const byAccount = (req: Request) =>
   hashEmail(typeof req.body?.email === 'string' ? req.body.email : 'invalid', EMAIL_HASH_PEPPER);
 const ip = limiter('ip', 80, (req) => ipKeyGenerator(req.ip || '127.0.0.1'));
-export const requestOtpLimiter = [ip, limiter('send', 5, byAccount)];
-export const verifyOtpLimiter = [ip, limiter('verify', 15, byAccount)];
+export const setupLimiter = [
+  ip,
+  limiter('setup', 10, (req) =>
+    hashEmail(typeof req.body?.token === 'string' ? req.body.token : 'invalid', EMAIL_HASH_PEPPER),
+  ),
+];
+export const linkLimiter = [ip, limiter('send', 5, byAccount)];
+export const loginLimiter = [ip, limiter('verify', 15, byAccount)];
 export const reportLimiter = limiter('report', 10, (req) => req.userId!, 60);
 export const adminStepLimiter = limiter('step', 10, (req) => req.adminId!);

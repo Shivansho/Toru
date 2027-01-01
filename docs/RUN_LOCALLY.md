@@ -18,11 +18,11 @@ The environment script creates random local keys and refuses to overwrite an exi
 
 ## Try both sides of chat
 
-1. Open [Toru](http://localhost:3000/login) and enter `river.demo_cs.26@college.example`. The last two digits represent the joining year, so choose a recent cohort if necessary.
-2. Open [Mailpit](http://localhost:8025) on the same machine and use the latest six-digit code addressed to your test student.
+1. Open [Toru](http://localhost:3000/login) and select **Create account**. Enter `river.demo_cs.26@college.example`. The last two digits represent the joining year, so choose a recent cohort if necessary.
+2. Open [Mailpit](http://localhost:8025) on the same machine and open the latest verification link for your test student in the same browser profile. Choose a Toru password of at least 15 characters.
 3. Complete the age check, choose a generated alias and review the documents. An under-18 result blocks activation for 24 hours for that email.
 4. Use a second browser profile or private window with `sky.demo_cs.26@college.example`. Exchange messages in the campus room. Choose **One to one** and **Find someone** in both windows to match. Ending a conversation excludes an immediate rematch for ten minutes.
-5. Use **Safety** in private chat or the menu next to a campus message to report or block. Sign in separately at [Admin](http://localhost:3000/admin/login) with `superadmin@college.example` and its Mailpit code to review reports.
+5. Use **Safety** in private chat or the menu next to a campus message to report or block. Sign in separately at [Admin](http://localhost:3000/admin/login) with `superadmin@college.example` and the generated password in .env.owner to review reports.
 
 Use localhost consistently in the browser. Cookie scope and Socket.IO origin checks depend on the host. The web app proxies /api to Express on port 4000. Local chat connects to that same API on port 4000. Restrict Mailpit to your own machine.
 

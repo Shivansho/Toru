@@ -40,6 +40,15 @@ export default function ReportDetail({ params }: { params: Promise<{ id: string 
   const handleAction = async (action: string) => {
     if (!actionReason) return alert('A reason is mandatory for all actions.');
 
+    if (
+      ['ban', 'suspected_minor'].includes(action) &&
+      !confirm(
+        action === 'ban'
+          ? 'Permanently ban this student?'
+          : 'Deactivate this account and remove the profile and password?',
+      )
+    )
+      return;
     setActionProcessing(true);
     const res = await api(`/api/admin/reports/${id}/action`, {
       method: 'POST',
@@ -81,9 +90,9 @@ export default function ReportDetail({ params }: { params: Promise<{ id: string 
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-wrap gap-3 justify-between items-center">
         <h1 className="text-3xl font-black tracking-widest text-slate-800 dark:text-slate-100">
-          REPORT <span className="text-slate-400 font-mono text-sm ml-2">{report.id}</span>
+          REPORT <span className="text-slate-400 font-mono text-sm ml-2">{report.id.slice(0, 8)}</span>
         </h1>
         <Link
           href="/admin/reports"
@@ -95,13 +104,13 @@ export default function ReportDetail({ params }: { params: Promise<{ id: string 
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Transcript & Reporter Note */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 min-w-0 break-words space-y-6">
           <div className="bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-800 p-6">
             <h2 className="font-bold mb-4 uppercase text-slate-500 tracking-wider text-sm flex justify-between">
               <span>Transcript Evidence</span>
-              {report.session ? (
+              {report.sessionId ? (
                 <span className="text-xs bg-slate-100 dark:bg-slate-950 px-2 py-1 rounded">
-                  Session: {report.session.id.slice(0, 8)}
+                  Session: {report.sessionId.slice(0, 8)}
                 </span>
               ) : (
                 <span className="text-xs bg-blue-100 dark:bg-blue-950 text-blue-500 px-2 py-1 rounded">
@@ -111,9 +120,9 @@ export default function ReportDetail({ params }: { params: Promise<{ id: string 
             </h2>
 
             <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded p-4 h-96 overflow-y-auto space-y-4">
-              {report.transcript ? (
+              {report.transcript?.length ? (
                 report.transcript.map((msg: any, i: number) => {
-                  const isReportedUser = msg.senderId === report.reportedId;
+                  const isReportedUser = msg.isReportedUser;
                   return (
                     <div
                       key={i}
@@ -125,9 +134,9 @@ export default function ReportDetail({ params }: { params: Promise<{ id: string 
                           : 'Other Participant'}
                       </span>
                       <div
-                        className={`px-4 py-2 rounded max-w-[80%] ${isReportedUser ? 'bg-red-900/20 border-red-500/50 border text-red-100' : 'bg-slate-200 dark:bg-slate-800'}`}
+                        className={`px-4 py-2 rounded max-w-[80%] ${isReportedUser ? 'bg-red-900/20 border-red-500/50 border text-red-950 dark:text-red-100' : 'bg-slate-200 dark:bg-slate-800'}`}
                       >
-                        {msg.content}
+                        {msg.body}
                       </div>
                     </div>
                   );
@@ -173,7 +182,7 @@ export default function ReportDetail({ params }: { params: Promise<{ id: string 
               <div className="flex justify-between items-center pb-2 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-xs font-bold text-slate-400 uppercase">Active Sanctions</span>
                 <span className="font-bold text-sm text-red-500">
-                  {report.reported?.sanctions?.length || 0}
+                  {report.reported?.sanctionCount || 0}
                 </span>
               </div>
             </div>
@@ -268,7 +277,7 @@ export default function ReportDetail({ params }: { params: Promise<{ id: string 
                     onClick={() => handleAction('suspected_minor')}
                     className="bg-slate-950 border border-red-500 text-red-500 hover:bg-red-900 hover:text-white font-bold py-2 rounded text-xs transition col-span-2"
                   >
-                    SUSPECTED MINOR (SCORCHED EARTH)
+                    DEACTIVATE UNDERAGE ACCOUNT
                   </button>
                 </div>
               </div>

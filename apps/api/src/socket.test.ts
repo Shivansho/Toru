@@ -63,7 +63,7 @@ describe('Socket.IO Server', () => {
           consents: {
             create: ['terms', 'privacy', 'guidelines'].map((document) => ({
               document,
-              version: 'v1.0',
+              version: 'v1.1',
             })),
           },
           profile: { create: { alias: 'AliasA' } },
@@ -83,7 +83,7 @@ describe('Socket.IO Server', () => {
           consents: {
             create: ['terms', 'privacy', 'guidelines'].map((document) => ({
               document,
-              version: 'v1.0',
+              version: 'v1.1',
             })),
           },
           profile: { create: { alias: 'AliasB' } },
@@ -103,7 +103,7 @@ describe('Socket.IO Server', () => {
           consents: {
             create: ['terms', 'privacy', 'guidelines'].map((document) => ({
               document,
-              version: 'v1.0',
+              version: 'v1.1',
             })),
           },
           profile: { create: { alias: 'AliasC' } },

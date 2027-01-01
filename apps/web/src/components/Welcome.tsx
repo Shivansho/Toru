@@ -1,5 +1,5 @@
 'use client';
-import { useState, FormEvent } from 'react';
+import { useEffect, useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { post } from '@/api';
 import { useStudent } from './AuthGuard';
@@ -92,12 +92,14 @@ function Skyline() {
 }
 
 type Stage = 'login' | 'age' | 'alias' | 'consent';
-export default function Welcome({ stage }: { stage: Stage }) {
+export default function Welcome({ stage, campus }: { stage: Stage; campus?: string }) {
   const user = useStudent(),
     router = useRouter();
   const [email, setEmail] = useState(''),
-    [code, setCode] = useState(''),
-    [sent, setSent] = useState(false),
+    [mode, setMode] = useState<'login' | 'register' | 'reset' | 'setup' | 'sent'>('login'),
+    [password, setPassword] = useState(''),
+    [token, setToken] = useState(''),
+    [notice, setNotice] = useState(''),
     [dob, setDob] = useState(''),
     [alias, setAlias] = useState(user?.alias || ''),
     [busy, setBusy] = useState(false),
@@ -113,10 +115,21 @@ export default function Welcome({ stage }: { stage: Stage }) {
       setBusy(false);
     }
   }
-  async function requestCode() {
-    await post('auth/request-otp', { email });
-    setSent(true);
-    setCode('');
+  useEffect(() => {
+    if (stage !== 'login') return;
+    const setup = new URLSearchParams(location.hash.slice(1)).get('setup');
+    if (setup) {
+      history.replaceState(null, '', location.pathname);
+      setMode('setup');
+      setToken(setup);
+    }
+  }, [stage]);
+  function switchTo(next: 'login' | 'register' | 'reset' | 'sent') {
+    setMode(next);
+    setNotice('');
+    setPassword('');
+    setToken('');
+    setError('');
   }
   async function randomize() {
     const result = await post('onboarding/alias');
@@ -126,8 +139,21 @@ export default function Welcome({ stage }: { stage: Stage }) {
     e.preventDefault();
     void run(async () => {
       if (stage === 'login') {
-        if (!sent) return requestCode();
-        await post('auth/verify-otp', { email, code });
+        if (mode === 'sent') return switchTo('login');
+        if (mode === 'setup') {
+          const result = await post('auth/set-password', { token, password });
+          if (result.reset) {
+            switchTo('login');
+            setNotice('Password updated. Sign in with your new password.');
+          } else location.replace('/');
+          return;
+        }
+        if (mode === 'register' || mode === 'reset') {
+          await post('auth/request-link', { email, purpose: mode });
+          switchTo('sent');
+          return;
+        }
+        await post('auth/login', { email, password });
         router.replace('/');
       } else if (stage === 'age') {
         const result = await post('onboarding/age-check', { dob });
@@ -148,13 +174,25 @@ export default function Welcome({ stage }: { stage: Stage }) {
     });
   }
   const titles = {
-    login: sent ? 'Check your inbox' : 'Join your campus',
+    login: {
+      login: 'Welcome back',
+      register: 'Join your campus',
+      reset: 'Reset password',
+      setup: 'Choose a password',
+      sent: 'Check your inbox',
+    }[mode],
     age: 'Are you 18 or older?',
     alias: 'Meet your alias',
     consent: 'Before you chat',
   };
   const actions = {
-    login: sent ? 'Verify code' : 'Send login code',
+    login: {
+      login: 'Sign in',
+      register: 'Send verification link',
+      reset: 'Send reset link',
+      setup: 'Save password',
+      sent: 'Back to sign in',
+    }[mode],
     age: 'Confirm age',
     alias: alias ? 'Keep this alias' : 'Generate my alias',
     consent: 'Enter Toru',
@@ -181,50 +219,65 @@ export default function Welcome({ stage }: { stage: Stage }) {
         <section className="paper">
           <div className="eyebrow">
             {stage === 'login'
-              ? 'STUDENT SIGN-IN'
+              ? campus || 'STUDENT SIGN-IN'
               : 'STEP 0' + ['login', 'age', 'alias', 'consent'].indexOf(stage) + ' / 03'}
           </div>
           <h2>{titles[stage]}</h2>
           <form onSubmit={submit}>
-            {stage === 'login' &&
-              (sent ? (
-                <>
-                  <p>
-                    Enter the six-digit code sent to <strong>{email}</strong> if eligible. It expires in
-                    10 minutes.
+            {stage === 'login' && (
+              <>
+                {notice && <p role="status">{notice}</p>}
+                {mode === 'sent' ? (
+                  <p role="status">
+                    If eligible, you’ll receive a private link at <strong>{email}</strong>. Open it
+                    within 15 minutes. Check spam or contact the administrator if it doesn’t arrive.
                   </p>
-                  <label>
-                    Login code
-                    <input
-                      autoFocus
-                      required
-                      autoComplete="one-time-code"
-                      inputMode="numeric"
-                      maxLength={6}
-                      pattern="[0-9]{6}"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                      placeholder="000000"
-                    />
-                  </label>
-                </>
-              ) : (
-                <>
-                  <p>We’ll email you a one-time code to verify your student account.</p>
-                  <label>
-                    College email
-                    <input
-                      type="email"
-                      required
-                      autoComplete="email"
-                      autoCapitalize="none"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@college.edu"
-                    />
-                  </label>
-                </>
-              ))}
+                ) : (
+                  <>
+                    {mode === 'register' && (
+                      <p>Verify your student email once, then choose a password for Toru.</p>
+                    )}
+                    {mode === 'reset' && (
+                      <p>We’ll send a private reset link to your registered address.</p>
+                    )}
+                    {mode !== 'setup' && (
+                      <label>
+                        College email
+                        <input
+                          type="email"
+                          required
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="Your student email"
+                        />
+                      </label>
+                    )}
+                    {mode === 'setup' && (
+                      <p>
+                        Choose at least 15 characters. Use a different password from your university
+                        account.
+                      </p>
+                    )}
+                    {(mode === 'login' || mode === 'setup') && (
+                      <label>
+                        Toru password
+                        <input
+                          type="password"
+                          required
+                          minLength={15}
+                          maxLength={128}
+                          autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                        />
+                      </label>
+                    )}
+                  </>
+                )}
+              </>
+            )}
             {stage === 'age' && (
               <>
                 <p>
@@ -276,20 +329,24 @@ export default function Welcome({ stage }: { stage: Stage }) {
               <span>→</span>
             </button>
           </form>
-          {sent && (
+          {stage === 'login' && (
             <div className="more">
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setSent(false);
-                  setError('');
-                }}
-              >
-                Change email
-              </button>
-              <button disabled={busy} onClick={() => run(requestCode)}>
-                Resend code
-              </button>
+              {mode === 'login' ? (
+                <>
+                  <button disabled={busy} onClick={() => switchTo('register')}>
+                    Create account
+                  </button>
+                  <button disabled={busy} onClick={() => switchTo('reset')}>
+                    Forgot password?
+                  </button>
+                </>
+              ) : mode === 'sent' ? (
+                <a href="/legal/grievance-officer">Get help</a>
+              ) : (
+                <button disabled={busy} onClick={() => switchTo('login')}>
+                  Back to sign in
+                </button>
+              )}
             </div>
           )}
           {stage === 'alias' && alias && (
@@ -310,7 +367,9 @@ export default function Welcome({ stage }: { stage: Stage }) {
                 <path d="M11 2 2 6v6q1 6 9 10 8-4 9-10V6Z" />
                 <path d="m7 12 3 3 5-6" />
               </svg>
-              Only verified students can chat. Toru keeps your encrypted email for safety.
+              <span>
+                Other students see your alias. <a href="/legal/grievance-officer">Help and complaints</a>
+              </span>
             </div>
           ) : (
             <button

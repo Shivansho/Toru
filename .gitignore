@@ -12,3 +12,6 @@ coverage/
 .env.*
 !.env.example
 *.tsbuildinfo
+!prisma/migrations/**/migration.sql
+
+backups/

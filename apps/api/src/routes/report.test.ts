@@ -37,7 +37,7 @@ describe('Reporting & Blocking System', () => {
         programme: 'cs',
         ageVerified: true,
         consents: {
-          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.1' })),
         },
         profile: { create: { alias: 'Reporter' } },
       },
@@ -54,7 +54,7 @@ describe('Reporting & Blocking System', () => {
         programme: 'cs',
         ageVerified: true,
         consents: {
-          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.1' })),
         },
         profile: { create: { alias: 'Reported' } },
       },
@@ -71,7 +71,7 @@ describe('Reporting & Blocking System', () => {
         programme: 'cs',
         ageVerified: true,
         consents: {
-          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.1' })),
         },
         profile: { create: { alias: 'UserC' } },
       },
@@ -88,7 +88,7 @@ describe('Reporting & Blocking System', () => {
         programme: 'cs',
         ageVerified: true,
         consents: {
-          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.1' })),
         },
         profile: { create: { alias: 'UserD' } },
       },

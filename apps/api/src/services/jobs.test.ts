@@ -36,7 +36,7 @@ describe('Retention Jobs', () => {
 
     // Global messages
     const gOld1 = await prisma.globalMessage.create({ data: { collegeId: college.id, userId: userA.id, body: 'old1', createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
-    const gOld2 = await prisma.globalMessage.create({ data: { collegeId: college.id, userId: userA.id, body: 'old2', hidden: true, createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
+    const gOld2 = await prisma.globalMessage.create({ data: { collegeId: college.id, userId: userA.id, body: 'old2', hidden: false, createdAt: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) } });
     globalOldMsgId = gOld1.id;
     globalOpenMsgId = gOld2.id;
     
@@ -44,8 +44,8 @@ describe('Retention Jobs', () => {
     await prisma.report.create({ data: { reporterId: userB.id, reportedId: userA.id, globalMessageId: globalOpenMsgId, reason: 'spam', status: 'OPEN' } });
 
     // Chat sessions
-    const c1 = await prisma.chatSession.create({ data: { collegeId: college.id, userAId: userA.id, userBId: userB.id, startedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000), locked: false } });
-    const c2 = await prisma.chatSession.create({ data: { collegeId: college.id, userAId: userA.id, userBId: userB.id, startedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000), locked: true } });
+    const c1 = await prisma.chatSession.create({ data: { collegeId: college.id, userAId: userA.id, userBId: userB.id, endedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000), locked: false } });
+    const c2 = await prisma.chatSession.create({ data: { collegeId: college.id, userAId: userA.id, userBId: userB.id, endedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000), locked: true } });
     const c3 = await prisma.chatSession.create({ data: { collegeId: college.id, userAId: userA.id, userBId: userB.id, startedAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000), locked: false } });
     sUnlockedOld = c1.id;
     sLocked = c2.id;
@@ -93,9 +93,9 @@ describe('Retention Jobs', () => {
     const sanc = await prisma.sanction.count();
     expect(sanc).toBe(2); // Kept 2 unexpired
 
-    // userA should be ACTIVE again
+    // Two other mutes are still active
     const u = await prisma.user.findUnique({ where: { id: userA.id } });
-    expect(u!.status).toBe('ACTIVE');
+    expect(u!.status).toBe('MUTED');
   });
 
   it('rotates old aliases', async () => {
@@ -137,6 +137,12 @@ describe('Retention Jobs', () => {
     
     // Release
     await redisClient.del('job:retention:lock');
+  });
+
+  it('restores an account only after the last mute expires',async()=>{
+    await prisma.sanction.updateMany({where:{userId:userA.id},data:{expiresAt:new Date(Date.now()-1000)}});
+    await runRetentionJob();
+    expect((await prisma.user.findUniqueOrThrow({where:{id:userA.id}})).status).toBe('ACTIVE');
   });
 
   it('safety limit blocks accidental mass deletion', async () => {

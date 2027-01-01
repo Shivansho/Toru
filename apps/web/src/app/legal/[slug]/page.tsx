@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import matter from 'gray-matter';
 import { notFound } from 'next/navigation';
-import { LEGAL_CONFIG } from '@shared/core';
+export const dynamic = 'force-dynamic';
 
 interface LegalPageProps {
   params: Promise<{ slug: string }>;
@@ -28,27 +28,8 @@ export default async function LegalPage({ params }: LegalPageProps) {
       notFound();
     }
 
-    let fileContents = fs.readFileSync(contentPath, 'utf8');
-
-    // Inject Grievance Officer Details
-    if (slug === 'grievance-officer') {
-      fileContents = fileContents.replace('[LAWYER TO COMPLETE]', LEGAL_CONFIG.grievanceOfficer.name);
-      fileContents = fileContents.replace('[LAWYER TO COMPLETE]', LEGAL_CONFIG.grievanceOfficer.address);
-      fileContents = fileContents.replace('[LAWYER TO COMPLETE]', LEGAL_CONFIG.grievanceOfficer.email);
-      fileContents = fileContents.replace(
-        '[LAWYER TO COMPLETE]',
-        `Process: Email to report a grievance. Acknowledgment within ${LEGAL_CONFIG.grievanceOfficer.responseTimes.acknowledgment}.`,
-      );
-      fileContents = fileContents.replace(
-        '[LAWYER TO COMPLETE]',
-        'Details required: Date, involved aliases, specifics of violation.',
-      );
-      fileContents = fileContents.replace(
-        '[LAWYER TO COMPLETE]',
-        `Resolution time: within ${LEGAL_CONFIG.grievanceOfficer.responseTimes.resolution}.`,
-      );
-    }
-
+    const fileContents = fs.readFileSync(contentPath, 'utf8');
+    const support = process.env.SUPPORT_EMAIL;
     const { data, content } = matter(fileContents);
 
     return (
@@ -60,10 +41,26 @@ export default async function LegalPage({ params }: LegalPageProps) {
             </h1>
             <div className="text-sm text-slate-500 space-x-4">
               <span>Version: {data.version}</span>
-              <span>Effective Date: {data.effectiveDate}</span>
+              <span>Updated {data.effectiveDate}</span>
             </div>
           </div>
           <article className="prose prose-slate prose-lg max-w-none">
+            {slug === 'grievance-officer' && (
+              <section className="mt-4 bg-emerald-100 text-emerald-950 rounded-xl p-5">
+                <strong>
+                  Toru administrator {process.env.CAMPUS_NAME && ' · ' + process.env.CAMPUS_NAME}
+                </strong>
+                <p>
+                  {support && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(support) ? (
+                    <a className="underline break-all" href={'mailto:' + support}>
+                      {support}
+                    </a>
+                  ) : (
+                    'Use the report controls in chat. Email support is unavailable in this installation.'
+                  )}
+                </p>
+              </section>
+            )}
             {content.split('\n').map((line, i) => {
               if (line.startsWith('# '))
                 return (
@@ -106,6 +103,11 @@ export default async function LegalPage({ params }: LegalPageProps) {
               );
             })}
           </article>
+          <nav className="flex flex-wrap gap-5 mt-8 border-t pt-6 underline">
+            <a href="/legal/privacy-policy">Privacy</a>
+            <a href="/legal/data-retention-schedule">Retention</a>
+            <a href="/legal/grievance-officer">Help and complaints</a>
+          </nav>
         </div>
       </div>
     );
