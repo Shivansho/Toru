@@ -1,4 +1,5 @@
-"use client";
+'use client';
+import { api } from '@/api';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -14,12 +15,12 @@ export default function AdminLogin() {
   const handleRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    
+
     try {
-      const res = await fetch('/api/admin/auth/request-otp', {
+      const res = await api('/api/admin/auth/request-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email }),
       });
       if (res.ok) {
         setStep('CODE');
@@ -37,13 +38,13 @@ export default function AdminLogin() {
     setError('');
 
     try {
-      const res = await fetch('/api/admin/auth/verify-otp', {
+      const res = await api('/api/admin/auth/verify-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code, totp: totp || undefined })
+        body: JSON.stringify({ email, code, totp: totp || undefined }),
       });
       const data = await res.json();
-      
+
       if (res.ok) {
         router.push('/admin/overview');
       } else {
@@ -55,10 +56,10 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-      <div className="max-w-md w-full bg-slate-900 border border-red-900/50 p-8 rounded-xl shadow-2xl">
+    <div className="min-h-screen flex items-center justify-center bg-[#102f29] px-4">
+      <div className="max-w-md w-full bg-[#173e35] border border-emerald-900/50 p-8 rounded-xl shadow-2xl">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-black text-red-500 tracking-wider mb-2">TORU ADMIN</h1>
+          <h1 className="text-3xl font-black text-[#cbfc80] tracking-wider mb-2">TORU ADMIN</h1>
           <p className="text-slate-400 text-sm">Secure Portal Access</p>
         </div>
 
@@ -77,13 +78,13 @@ export default function AdminLogin() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-slate-100 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
+                className="w-full bg-[#102f29] border border-slate-800 rounded-lg px-4 py-3 text-slate-100 focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none"
                 placeholder="admin@toru.college"
               />
             </div>
             <button
               type="submit"
-              className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-4 rounded-lg transition"
+              className="w-full bg-[#cbfc80] hover:bg-[#b7f95b] text-[#102f29] font-bold py-3 px-4 rounded-lg transition"
             >
               Request Access
             </button>
@@ -97,25 +98,27 @@ export default function AdminLogin() {
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-slate-100 focus:ring-2 focus:ring-red-500 outline-none text-center tracking-widest text-lg font-mono"
+                className="w-full bg-[#102f29] border border-slate-800 rounded-lg px-4 py-3 text-slate-100 focus:ring-2 focus:ring-red-500 outline-none text-center tracking-widest text-lg font-mono"
                 placeholder="000000"
                 maxLength={6}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-300 mb-2">Authenticator Code (if enrolled)</label>
+              <label className="block text-sm font-medium text-slate-300 mb-2">
+                Authenticator Code (if enrolled)
+              </label>
               <input
                 type="text"
                 value={totp}
                 onChange={(e) => setTotp(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-slate-100 focus:ring-2 focus:ring-red-500 outline-none text-center tracking-widest text-lg font-mono"
+                className="w-full bg-[#102f29] border border-slate-800 rounded-lg px-4 py-3 text-slate-100 focus:ring-2 focus:ring-red-500 outline-none text-center tracking-widest text-lg font-mono"
                 placeholder="000000"
                 maxLength={6}
               />
             </div>
             <button
               type="submit"
-              className="w-full bg-red-600 hover:bg-red-500 text-white font-bold py-3 px-4 rounded-lg transition"
+              className="w-full bg-[#cbfc80] hover:bg-[#b7f95b] text-[#102f29] font-bold py-3 px-4 rounded-lg transition"
             >
               Verify & Login
             </button>

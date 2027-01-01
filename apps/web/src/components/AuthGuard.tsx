@@ -1,55 +1,59 @@
-"use client";
-
-import { useEffect, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-
+'use client';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { api } from '@/api';
+type Student = {
+  ageVerified: boolean;
+  hasProfile: boolean;
+  hasConsented: boolean;
+  alias: string;
+  college: string;
+  status: string;
+};
+const StudentContext = createContext<Student | null>(null);
+export function useStudent() {
+  return useContext(StudentContext);
+}
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const [loading, setLoading] = useState(true);
-
+  const path = usePathname(),
+    router = useRouter();
+  const [state, set] = useState<{ path: string; user: Student | null } | null>(null);
+  const [error, fail] = useState(false);
+  const publicRoute = path.startsWith('/admin') || path.startsWith('/legal/');
   useEffect(() => {
-    fetch('/api/auth/me')
-      .then(res => {
-        if (!res.ok) throw new Error('Unauthorized');
-        return res.json();
-      })
-      .then(user => {
-        // Evaluate route based on state
-        if (!user.ageVerified && pathname !== '/onboarding/age') {
-          router.push('/onboarding/age');
-        } else if (user.ageVerified && !user.hasProfile && pathname !== '/onboarding/alias') {
-          router.push('/onboarding/alias');
-        } else if (user.ageVerified && user.hasProfile && !user.hasConsented && pathname !== '/onboarding/consent') {
-          router.push('/onboarding/consent');
-        } else if (user.ageVerified && user.hasProfile && user.hasConsented && pathname.startsWith('/onboarding')) {
-          router.push('/app'); // All done
-        } else {
-          setLoading(false);
-        }
+    if (publicRoute) return;
+    const controller = new AbortController();
+    api('/api/auth/me', { signal: controller.signal })
+      .then(async (response) => {
+        if (response.status !== 401 && !response.ok) throw Error();
+        const user: Student | null = response.ok ? await response.json() : null;
+        if (controller.signal.aborted) return;
+        const next = !user
+          ? '/login'
+          : !user.ageVerified
+            ? '/onboarding/age'
+            : !user.hasProfile
+              ? '/onboarding/alias'
+              : !user.hasConsented
+                ? '/onboarding/consent'
+                : path === '/onboarding/year'
+                  ? path
+                  : '/app';
+        if (next !== path) router.replace(next);
+        else set({ path, user });
       })
       .catch(() => {
-        if (pathname !== '/login') {
-          router.push('/login');
-        } else {
-          setLoading(false);
-        }
+        if (!controller.signal.aborted) fail(true);
       });
-  }, [pathname, router]);
-
-  // FIX: Render the dropped segment. 
-  // We cannot drop {children} from the tree while loading, as this breaks instant navigation shell generation.
-  // Instead, we render children but optionally hide or mask them.
-  return (
-    <>
-      {loading && (
-        <div className="fixed inset-0 min-h-screen flex items-center justify-center bg-slate-950 text-white z-50">
-          Loading...
-        </div>
-      )}
-      <div className={loading ? 'hidden' : 'contents'}>
-        {children}
-      </div>
-    </>
-  );
+    return () => controller.abort();
+  }, [path, router, publicRoute]);
+  if (publicRoute) return children;
+  if (error)
+    return (
+      <main className="loading">
+        Toru is offline. <button onClick={() => location.reload()}>Try again</button>
+      </main>
+    );
+  if (state?.path !== path) return <main className="loading">Opening Toru…</main>;
+  return <StudentContext.Provider value={state.user}>{children}</StudentContext.Provider>;
 }
