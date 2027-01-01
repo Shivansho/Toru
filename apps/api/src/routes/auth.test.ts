@@ -12,7 +12,8 @@ const DATA_ENCRYPTION_KEY = process.env.DATA_ENCRYPTION_KEY || '1234567890123456
 describe('Auth Endpoints', () => {
   let collegeId: string;
   let bannedEmailHash: string;
-  const testEmail = 'john.doe_cs.24@college.example';
+  const testEmail =
+    'john.doe_cs.' + String(new Date().getUTCFullYear() - 1).slice(-2) + '@college.example';
 
   beforeAll(async () => {
     try {

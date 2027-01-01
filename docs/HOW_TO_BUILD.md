@@ -1,3 +1,5 @@
+> This file records the early design walkthrough. For the current code and setup, see [the project overview](../README.md), [security](../SECURITY.md) and [local setup](RUN_LOCALLY.md).
+
 # How Toru Was Built: A Step-by-Step Developer Guide
 
 # The Master Architect Guide: Building Toru From Scratch
@@ -6,8 +8,8 @@ This guide is an extensive, granular breakdown designed to teach you *exactly* h
 
 ## The HTML Diagram Visualizations
 Before reading the code, it helps to see the architecture visually. We've generated two interactive HTML files containing Mermaid diagrams:
-1. **[Workflow Implementations](file:///e:/gssoc/cityfever/Toru/docs/diagrams/workflow-implementation.html)**: Shows the High-Level Architecture, Authentication Flow, and Matchmaking Websocket loops.
-2. **[AI Development Workflow](file:///e:/gssoc/cityfever/Toru/docs/diagrams/ai-workflow.html)**: Shows exactly how an AI processes logic, searches code, and iteratively executes tasks to build a project this large.
+1. **[Workflow Implementations](diagrams/workflow-implementation.html)**: Shows the High-Level Architecture, Authentication Flow, and Matchmaking Websocket loops.
+2. **[AI Development Workflow](diagrams/ai-workflow.html)**: Shows exactly how an AI processes logic, searches code, and iteratively executes tasks to build a project this large.
 
 *(Open those HTML files in your browser to view the diagrams).*
 

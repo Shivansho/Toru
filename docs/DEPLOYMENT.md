@@ -1,38 +1,12 @@
-# Toru Deployment Guide (AWS Mumbai)
+# Toru deployment notes
 
-## Environment Strategy
-The system uses separate configuration files and secrets for different environments. Secrets are strictly supplied by the host (environment variables) or a secrets manager (e.g., AWS Secrets Manager, GitHub Secrets) and must never be committed to the repository.
-- **Development**: Managed via `.env` file and `docker-compose.yml`.
-- **Staging/Production**: Managed via `.env.production` on the target host or injected via CI/CD. Use `docker-compose.prod.yml`.
+This branch is suitable for a local demo. Review the release checklist before using real student data.
 
-## Provisioning a Fresh Server (India Region - AWS Mumbai / ap-south-1)
-1. Launch an EC2 instance (e.g., t3.medium for a small start) running Ubuntu 24.04 LTS.
-2. Install Docker and Docker Compose.
-3. **Time Synchronisation**: 
-   Ensure `chrony` is installed for precise NTP time synchronization (crucial for OTPs and Chat token verification).
-   `sudo apt install chrony && sudo systemctl enable --now chronyd`
-4. Copy `docker-compose.prod.yml` to the server along with the `.env` containing production secrets.
-5. Log into your container registry to pull the `toru-api` and `toru-web` images.
-6. Run `docker compose -f docker-compose.prod.yml up -d`.
-
-### Database & Migrations
-The database schema is managed via Prisma. 
-To run migrations on deploy:
-`docker compose -f docker-compose.prod.yml exec api npx prisma migrate deploy`
-
-### Database Backups & Retention
-Use the provided `scripts/backup.sh` to take logical dumps (`pg_dump`) of the PostgreSQL database.
-Store these backups in an S3 bucket (ap-south-1) with a lifecycle policy matching the data retention rules (e.g., expire after 30 days depending on college rules, but note that the core application strictly deletes data via the retention cron job; backups should thus not outlive the maximum legal retention).
-
-To restore the database:
-`docker exec -i <postgres_container_name> psql -U toru toru_test < backup.sql`
-
-## Observability, Logs & 180-Day Retention
-1. **Logs**: Application logs are structured JSON via `pino`. Docker should be configured to ship logs to AWS CloudWatch using the `awslogs` log driver. Set the CloudWatch Log Group retention strictly to **180 Days** to comply with Indian data regulations (CERT-In).
-2. **Error Tracking**: Handled via Sentry (`@sentry/node` & `@sentry/nextjs`). Sensitive fields (e.g., passwords, emails) are scrubbed at the `pino` level and Sentry should be configured to drop PII fields.
-3. **Health & Uptime**: Use AWS Route53 Health Checks or UptimeRobot against `https://<domain>/health` on the API. Set up alerts for latency or downtime.
-
-## HTTPS & Automatic Certificates
-We recommend placing an Application Load Balancer (ALB) or a lightweight reverse proxy like Caddy in front of the API (port 4000) and Web (port 3000) containers. 
-- Using **Caddy**: Provides automatic Let's Encrypt SSL.
-- Using **AWS ALB**: Attach an ACM (AWS Certificate Manager) certificate for auto-renewal and routing.
+- Use a reviewed schema migration and install the audit trigger from prisma/setup-triggers.ts. The previous repository included no baseline SQL migration. Never point the demo seed or the test runner at live data.
+- Supply distinct random secrets via the host. DATA_ENCRYPTION_KEY must be exactly 32 UTF-8 bytes. EMAIL_HASH_PEPPER and SESSION_SECRET each require at least 32 bytes. SESSION_SECRET keys the OTP checks. Login cookies carry opaque, server-validated session IDs. Preserve existing data keys and email lookup peppers. Plan any rotation with a backup and migration.
+- Existing administrators with legacy SHA-256 email lookups need a verified address re-enrolled under the same keyed lookup as the seed. Existing plain TOTP secrets require a controlled migration or re-enrolment before switching. Old OTPs cannot be used. Legacy mock private messages are not valid encrypted transcripts.
+- Configure DATABASE_URL, REDIS_URL, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_FROM and ALLOWED_ORIGINS. Production Compose derives connection URLs from POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB and REDIS_PASSWORD. Use URL-safe values. Set TRUSTED_PROXY only to your actual trusted ingress addresses. Verify the effective client IP with that proxy.
+- Serve one HTTPS origin. Proxy /socket.io/ with upgrade support to the API on port 4000 and all other paths to Next.js on port 3000. The web Docker build forwards /api to the internal API service. Do not expose PostgreSQL, Redis, Mailpit or internal ports publicly.
+- Test SMTP, cookie settings, backups and restores, disconnection handling and moderation in staging. RUN_RETENTION=true enables the hourly job. Rehearse retention on a copy first and monitor failures and safety limits.
+- Confirm campus domains, patterns with named branch and yy groups, programme lengths, admin roles and a response process. Review privacy, retention, grievance contacts and all placeholder legal content before launch. The age check is self-declared. Moderation uses local rules and configured word lists. Private messages use server-side encryption and are visible to authorized reviewers when reported.
+- Load-test campus matching and reconnections before scaling. The development exercise covers a single API process and two students. Distributed failure recovery, native mobile clients and production availability have not been verified.

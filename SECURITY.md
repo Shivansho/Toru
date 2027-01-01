@@ -1,29 +1,15 @@
-# Security Policy
+# Toru security
 
-## Supported Versions
+Report a concern privately to the repository maintainer. Never include a real student email, message, one-time code or session cookie in a public issue.
 
-Currently, only the main branch is supported with security updates.
+## Identity and access
 
-| Version | Supported          |
-| ------- | ------------------ |
-| main    | :white_check_mark: |
+Student and admin sign-in use SMTP-delivered six-digit codes, with separate OTP namespaces. PostgreSQL stores keyed digests with a ten-minute lifetime and a five-attempt limit. Email and IP limits run in Redis. The student cookie holds a random identifier with a two-hour server-side session. The admin cookie has a separate one-hour idle timeout. Both cookies are HttpOnly and SameSite Strict, with Secure enabled in production.
 
-## Reporting a Vulnerability
+The browser copies the readable csrfToken cookie into the X-CSRF-Token header on writes. The test-only exemption is for the API unit tests. The browser suite must exercise the normal middleware.
 
-If you discover a security vulnerability within Toru, please send an e-mail to security@toru.college (or the active maintainer). All security vulnerabilities will be promptly addressed.
+A new student has a ten-minute pending registration until they pass the self-declared age check. A completed profile and current consent records are required for chat. AES-256-GCM protects student email addresses, private message bodies and authenticator secrets in application storage. Campus posts are visible to eligible campus members and stored as text. The service can decrypt private messages for moderation. This is not end-to-end encryption.
 
-Please do not disclose security-related issues publicly until a fix has been announced.
+## Deployment
 
-## Security Features
-
-Toru enforces strict security constraints to protect user privacy and safety:
-- **Zero PII Storage:** Dates of birth, full names, and unencrypted emails are never stored.
-- **Strict Content Security Policy (CSP):** XSS attacks are mitigated via Helmet and Next.js strict CSP headers.
-- **CSRF Protection:** State-changing REST endpoints enforce a CSRF token check.
-- **Origin Verification:** Socket.IO handshakes are strictly validated against `ALLOWED_ORIGINS`.
-- **Rate Limiting:** OTP requests, reports, and connection attempts are heavily rate limited per IP and per device token.
-- **Log Redaction:** `pino` is configured to redact emails, OTPs, session cookies, auth headers, and message bodies to prevent sensitive data from reaching log aggregators.
-- **Automated Scanning:** Every commit is checked by `gitleaks` for secrets, and dependencies are audited via `pnpm audit`.
-
-## Code of Conduct
-Please review our overall repository guidelines before contributing.
+Read the [deployment checklist](docs/DEPLOYMENT.md) before inviting students. Review logs, restore procedures, retention jobs, SMTP, proxy configuration, tenant policies, moderator access and legal placeholders in staging. Use synthetic accounts and an isolated local database for tests.

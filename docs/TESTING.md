@@ -1,51 +1,26 @@
-# Testing Strategy
+# Toru verification
 
-This repository employs a multi-tiered testing strategy to ensure reliability, security, and privacy.
+Run the local setup first. Run API tests only against **disposable** services. Their fixtures truncate the selected PostgreSQL tables and flush the selected Redis database. The test setup requires a database name ending in _test or _testdb and a dedicated local Redis database 14. Do not use shared or production resources.
 
-## 1. Unit & API Tests
-Run all unit tests and API integration tests:
-```bash
-pnpm test -F api
-```
-**Coverage:** 
-We enforce an 80% coverage threshold across lines, branches, functions, and statements.
-To view the coverage report:
-```bash
-pnpm test --coverage -F api
-```
+In a separate POSIX shell using the default local Compose services, run the following from the repository root.
 
-## 2. Playwright End-to-End Tests
-E2E tests verify the user flow across the web interface and API, including onboarding, chat sessions, reporting, and moderation.
-```bash
-cd apps/e2e
-npx playwright test
+```sh
+export DATABASE_URL='postgresql://user:password@127.0.0.1:5432/toru_test?connection_limit=3'
+export REDIS_URL='redis://127.0.0.1:6379/14'
+pnpm run db:setup
+pnpm run lint
+pnpm run typecheck
+pnpm run test
+pnpm run build
 ```
 
-## 3. Privacy Regression Suite
-Privacy is a core tenet. The regression suite is integrated within the API tests and asserts:
-- No Date of Birth is ever stored (only `ageVerified`).
-- No user email appears in student-facing API endpoints.
-- No PII is exposed during match events.
-- Data retention jobs execute accurately.
-To run specifically:
-```bash
-pnpm test src/routes/admin_reports.test.ts -F api
-pnpm test src/services/retention.test.ts -F api
+The API tests use SMTP on 127.0.0.1 port 1025. The audit integration test needs the trigger installed by db:setup. Supertest runs with the test-only CSRF exemption. The browser tests use the regular API with CSRF enabled.
+
+For the browser tests, start the seeded local demo with `pnpm dev` in a fresh shell without the exported test database variables. Run the commands below in a separate terminal with no real accounts or real SMTP credentials. These tests create synthetic accounts, a report and a block.
+
+```sh
+pnpm -F e2e exec playwright install chromium
+pnpm -F e2e run browser
 ```
 
-## 4. Load Testing
-We use Artillery to simulate concurrent users, specifically testing the matching queue and socket connection scaling.
-Requirements: 500 concurrent connections, 100 queued users, and message bursting.
-```bash
-cd apps/api
-pnpm run load-test
-```
-*Results and bottleneck analysis are found in `docs/LOAD_TEST_RESULTS.md`.*
-
-## 5. Chaos Check
-Chaos testing ensures the system degrades and recovers gracefully. 
-To perform the chaos check:
-1. Start the dev server (`pnpm dev`).
-2. Run the load test or E2E suite.
-3. Mid-test, restart the Redis container (`docker restart toru_redis`) or API server.
-4. Verify clients automatically reconnect and no user is placed in multiple active sessions concurrently.
+The tests use the local Mailpit HTTP inbox, two independent browser contexts, and the demo admin. They cover rejection of underage activation, onboarding, desktop and phone-sized views, campus chat, a private match, reporting, blocking, logout and admin review. No real mail is needed.
