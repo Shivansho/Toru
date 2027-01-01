@@ -1,50 +1,15 @@
-FROM node:20-alpine AS builder
-
+FROM node:24-bookworm-slim
 WORKDIR /app
-RUN npm install -g pnpm@9
-
-# Copy workspace configs
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
-COPY packages/shared/package.json packages/shared/
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/* && npm install -g pnpm@11.25.0
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
-
-# Copy prisma schema for generation
 COPY packages/shared packages/shared
-COPY apps/api/prisma apps/api/prisma
-
-RUN pnpm install --frozen-lockfile
-
-# Copy source
+COPY prisma prisma
+RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm exec prisma generate
 COPY apps/api apps/api
-
-# Build shared and api
-RUN pnpm -r run build
-
-# Production image
-FROM node:20-alpine AS runner
-
-WORKDIR /app
-RUN npm install -g pnpm@9
-ENV NODE_ENV production
-
-# Add non-root user
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 toru
-
-# Copy only necessary files
-COPY --from=builder /app/package.json /app/pnpm-workspace.yaml ./
-COPY --from=builder /app/pnpm-lock.yaml ./
-COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/packages/shared/package.json ./packages/shared/
-COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
-
-COPY --from=builder /app/apps/api/package.json ./apps/api/
-COPY --from=builder /app/apps/api/dist ./apps/api/dist
-COPY --from=builder /app/apps/api/prisma ./apps/api/prisma
-
+RUN pnpm -F api run build
 WORKDIR /app/apps/api
-RUN chown -R toru:nodejs /app
-USER toru
-
+ENV NODE_ENV=production
+USER node
 EXPOSE 4000
-CMD ["node", "dist/index.js"]
+CMD ["sh","-ec","node ../../node_modules/prisma/build/index.js migrate deploy --schema ../../prisma/schema.prisma && node --import tsx src/bootstrap.ts && exec node --import tsx src/index.ts"]

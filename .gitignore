@@ -8,3 +8,10 @@ coverage/
 .DS_Store
 *.sql
 *.dump
+
+.env.*
+!.env.example
+*.tsbuildinfo
+!prisma/migrations/**/migration.sql
+
+backups/

@@ -1,205 +1,174 @@
+import { route } from '../route';
 import { Router, Request, Response } from 'express';
-import { PrismaClient, UserStatus } from '@prisma/client';
-import { parseCollegeEmail, LEGAL_VERSIONS } from '@shared/core';
+import { PrismaClient } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { parseCollegeEmail, hasCurrentConsent, computeYearOfStudy } from '@shared/core';
 import { hashEmail, encrypt } from '../crypto';
-import { sendOtpEmail } from '../mailer';
-import { generateOtp, hashOtp, verifyOtpHash, createSession, destroySession, destroyAllUserSessions } from '../services/auth';
-import { requestOtpLimiter } from '../middleware/rateLimiter';
+import { EMAIL_HASH_PEPPER, DATA_ENCRYPTION_KEY } from '../config';
+import {
+  createSession,
+  destroySession,
+  destroyAllUserSessions,
+  sessionCookie,
+  readPending,
+} from '../services/auth';
+import { emailInput } from '../services/otp';
+import { z } from 'zod';
+import { matchesPassword, hashPassword, passwordInput } from '../services/password';
+import { sendLink, consumeLink, linkInput } from '../services/accountLink';
+import { linkLimiter, setupLimiter, loginLimiter } from '../middleware/rateLimiter';
 import { requireAuth } from '../middleware/auth';
+import { redisClient as redis } from '../redis';
 
-const router = Router();
-const prisma = new PrismaClient();
-const DATA_ENCRYPTION_KEY = process.env.DATA_ENCRYPTION_KEY || '12345678901234567890123456789012';
-const EMAIL_HASH_PEPPER = process.env.EMAIL_HASH_PEPPER || 'some-secret-pepper';
+import { io } from '../index';
+const router = Router(),
+  db = new PrismaClient();
+const generic = { message: 'If eligible, you’ll receive a private link shortly.' };
 
-// Pre-fill emailHash in req.body for rate limiter if email exists
-router.use('/request-otp', (req, res, next) => {
-  if (req.body?.email) {
-    req.body.emailHash = hashEmail(req.body.email, EMAIL_HASH_PEPPER);
-  }
-  next();
-});
-
-router.post('/request-otp', requestOtpLimiter, async (req: Request, res: Response) => {
-  const { email } = req.body;
-  if (!email || typeof email !== 'string') {
-    return res.status(400).json({ error: 'Email required' });
-  }
-
-  // Generic response to avoid discovering accounts
-  const genericSuccess = { message: 'If the email belongs to an active student, a code has been sent.' };
-
+async function eligible(email: string) {
   const emailHash = hashEmail(email, EMAIL_HASH_PEPPER);
-  
-  // We need the college config. Find active college. Assuming single college for now, or match by domain.
-  const domain = email.split('@')[1];
-  const college = await prisma.college.findFirst({
-    where: { domains: { has: domain }, status: 'ACTIVE' }
+  const college = await db.college.findFirst({
+    where: { domains: { has: email.split('@')[1] }, status: 'ACTIVE' },
   });
+  if (!college) return;
+  const config = { ...college, programmeLengths: college.programmeLengths as Record<string, number> };
+  const parsed = parseCollegeEmail(email, config, new Date());
+  if (parsed.type !== 'student') return;
+  const user = await db.user.findUnique({ where: { emailHash }, include: { credential: true } });
+  if (user && (user.collegeId !== college.id || !['ACTIVE', 'MUTED'].includes(user.status))) return;
+  if (
+    computeYearOfStudy(user?.joiningYear ?? parsed.joiningYear, parsed.branch, config, new Date())
+      .status !== 'active'
+  )
+    return;
+  if (
+    (await db.bannedHash.findUnique({ where: { hash: emailHash } })) ||
+    (await redis.exists('cooldown:age:' + emailHash))
+  )
+    return;
+  return { user, emailHash, parsed, college };
+}
 
-  if (!college) {
-    return res.json(genericSuccess);
-  }
-
-  const parsed = parseCollegeEmail(email, college as any, new Date());
-  
-  if (parsed.type !== 'student') {
-    return res.json(genericSuccess);
-  }
-
-  // Check if user exists and is banned/deleted/graduated
-  
-    const isBanned = await prisma.bannedHash.findUnique({ where: { hash: emailHash } });
-    if (isBanned) {
-      return res.status(403).json({ error: 'This email is banned from Toru.' });
+router.post(
+  '/request-link',
+  linkLimiter,
+  route(async (req, res) => {
+    const input = z
+      .object({ email: emailInput, purpose: z.enum(['register', 'reset']) })
+      .safeParse(req.body);
+    if (!input.success) return res.status(400).json({ error: 'Enter a valid college email.' });
+    const { email, purpose } = input.data;
+    const account = await eligible(email);
+    res.json(generic);
+    if (account && (purpose === 'reset') === !!account.user) {
+      await sendLink(email, account.emailHash, account.user?.id ?? null).catch(() =>
+        console.error('Account email failed. Check SMTP configuration.'),
+      );
     }
+  }),
+);
 
-  const user = await prisma.user.findUnique({ where: { emailHash } });
-  if (user && ['BANNED', 'SUSPENDED', 'DELETED', 'GRADUATED'].includes(user.status)) {
-    return res.json(genericSuccess); // Pretend we sent it, or should we? The requirements: "Block users with status BANNED... with a neutral message."
-    // Actually the requirement says: "Block users with status BANNED, SUSPENDED or DELETED with a neutral message."
-    // This can be returned safely here, but to avoid discovery, we'll just return the generic success and not send email.
-  }
-
-  const otp = generateOtp();
-  const hashedCode = hashOtp(otp);
-
-  await prisma.otpCode.upsert({
-    where: { emailHash },
-    update: {
-      codeHash: hashedCode,
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
-      attempts: 0
-    },
-    create: {
+router.post(
+  '/set-password',
+  setupLimiter,
+  route(async (req, res) => {
+    const input = z.object({ token: linkInput, password: passwordInput }).safeParse(req.body);
+    if (!input.success)
+      return res.status(400).json({ error: 'Use a valid link and a password of 15–128 characters.' });
+    const link = await consumeLink(input.data.token);
+    const account = link && (await eligible(link.email));
+    if (
+      !link ||
+      !account ||
+      account.emailHash !== link.emailHash ||
+      (account.user?.id ?? null) !== link.userId
+    )
+      return res.status(401).json({ error: 'This link is invalid or expired. Request a new one.' });
+    const { user, emailHash, parsed, college } = account;
+    const passwordHash = await hashPassword(input.data.password);
+    if (user) {
+      await db.studentCredential.upsert({
+        where: { userId: user.id },
+        update: { passwordHash },
+        create: { userId: user.id, passwordHash },
+      });
+      await destroyAllUserSessions(user.id);
+      io.in('account:' + user.id).disconnectSockets(true);
+      res.clearCookie('sessionId');
+      return res.json({ reset: true });
+    }
+    const token = randomUUID();
+    const pending = {
       emailHash,
-      codeHash: hashedCode,
-      expiresAt: new Date(Date.now() + 10 * 60 * 1000)
-    }
-  });
+      passwordHash,
+      emailEncrypted: encrypt(link.email, DATA_ENCRYPTION_KEY),
+      collegeId: college.id,
+      branch: parsed.branch,
+      programme: parsed.programme,
+      joiningYear: parsed.joiningYear,
+    };
+    await redis.set('pending:' + token, JSON.stringify(pending), 'EX', 600);
+    res.cookie('sessionId', token, { ...sessionCookie, maxAge: 600000 });
+    return res.json({ reset: false });
+  }),
+);
 
-  await sendOtpEmail(email, otp);
-
-  return res.json(genericSuccess);
-});
-
-router.post('/verify-otp', requestOtpLimiter, async (req: Request, res: Response) => {
-  const { email, code } = req.body;
-  if (!email || !code || typeof email !== 'string' || typeof code !== 'string') {
-    return res.status(400).json({ error: 'Email and code required' });
-  }
-
-  const emailHash = hashEmail(email, EMAIL_HASH_PEPPER);
-  const otpRecord = await prisma.otpCode.findUnique({ where: { emailHash } });
-
-  if (!otpRecord) {
-    return res.status(401).json({ error: 'Invalid or expired code' });
-  }
-
-  if (otpRecord.expiresAt < new Date()) {
-    await prisma.otpCode.delete({ where: { emailHash } });
-    return res.status(401).json({ error: 'Invalid or expired code' });
-  }
-
-  if (otpRecord.attempts >= 5) {
-    await prisma.otpCode.delete({ where: { emailHash } });
-    return res.status(401).json({ error: 'Maximum attempts exceeded' });
-  }
-
-  const isValid = verifyOtpHash(otpRecord.codeHash, code);
-  if (!isValid) {
-    await prisma.otpCode.update({
-      where: { emailHash },
-      data: { attempts: { increment: 1 } }
-    });
-    return res.status(401).json({ error: 'Invalid or expired code' });
-  }
-
-  // OTP verified, delete it
-  await prisma.otpCode.delete({ where: { emailHash } });
-
-  // Get college info again for upsert logic
-  const domain = email.split('@')[1];
-  const college = await prisma.college.findFirst({
-    where: { domains: { has: domain } }
-  });
-
-  if (!college) {
-    return res.status(400).json({ error: 'Configuration error' });
-  }
-
-  const parsed = parseCollegeEmail(email, college as any, new Date());
-  if (parsed.type !== 'student') {
-    return res.status(400).json({ error: 'Invalid email' }); // Should not happen since we checked during request
-  }
-
-  let user = await prisma.user.findUnique({ where: { emailHash } });
-
-  if (user && ['BANNED', 'SUSPENDED', 'DELETED', 'GRADUATED'].includes(user.status)) {
-    return res.status(403).json({ error: 'Account unavailable' });
-  }
-
-  if (!user) {
-    user = await prisma.user.create({
-      data: {
-        collegeId: college.id,
-        emailEncrypted: encrypt(email, DATA_ENCRYPTION_KEY),
-        emailHash,
-        joiningYear: parsed.joiningYear,
-        branch: parsed.branch,
-        programme: parsed.programme,
+router.post(
+  '/login',
+  loginLimiter,
+  route(async (req, res) => {
+    const input = z.object({ email: emailInput, password: passwordInput }).safeParse(req.body);
+    const account = input.success ? await eligible(input.data.email) : undefined;
+    const valid =
+      input.success &&
+      (await matchesPassword(input.data.password, account?.user?.credential?.passwordHash));
+    if (!valid || !account?.user)
+      return res.status(401).json({ error: 'Check your email and password or reset your password.' });
+    res.cookie('sessionId', await createSession(account.user.id), sessionCookie);
+    return res.json({ message: 'Signed in' });
+  }),
+);
+router.post(
+  ['/logout', '/logout-all'],
+  route(async (req: Request, res: Response) => {
+    const id = req.cookies.sessionId;
+    if (id) {
+      const uid = await redis.get('session:' + id);
+      if (uid) {
+        io.in(req.path === '/logout-all' ? 'account:' + uid : 'login:' + id).disconnectSockets(true);
+        if (req.path === '/logout-all') await destroyAllUserSessions(uid);
+        else await destroySession(uid, id);
       }
+      await redis.del('pending:' + id);
+    }
+    res.clearCookie('sessionId').json({ message: 'Logged out' });
+  }),
+);
+router.get(
+  '/me',
+  route(async (req, res, next) => {
+    if (await readPending(req.cookies.sessionId))
+      return res.json({ ageVerified: false, hasProfile: false, hasConsented: false });
+    next();
+  }),
+  route(requireAuth),
+  route(async (req: Request, res: Response) => {
+    const user = await db.user.findUnique({
+      where: { id: req.userId },
+      include: { profile: true, consents: true, college: true },
     });
-  }
-
-  const sessionId = await createSession(user.id);
-  
-  res.cookie('sessionId', sessionId, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    maxAge: 2 * 60 * 60 * 1000 // 2 hours
-  });
-
-  return res.json({ message: 'Logged in successfully' });
-});
-
-router.post('/logout', requireAuth, async (req: Request, res: Response) => {
-  const sessionId = req.cookies.sessionId;
-  await destroySession(req.userId!, sessionId);
-  res.clearCookie('sessionId');
-  return res.json({ message: 'Logged out' });
-});
-
-router.post('/logout-all', requireAuth, async (req: Request, res: Response) => {
-  await destroyAllUserSessions(req.userId!);
-  res.clearCookie('sessionId');
-  return res.json({ message: 'Logged out of all sessions' });
-});
-
-
-
-router.get('/me', requireAuth, async (req: Request, res: Response) => {
-  const user = await prisma.user.findUnique({
-    where: { id: req.userId },
-    include: { profile: true, consents: true }
-  });
-  if (!user) return res.status(401).json({ error: 'User not found' });
-
-  const hasTerms = user.consents.some(c => c.document === 'terms' && c.version === LEGAL_VERSIONS.terms);
-  const hasPrivacy = user.consents.some(c => c.document === 'privacy' && c.version === LEGAL_VERSIONS.privacy);
-  const hasGuidelines = user.consents.some(c => c.document === 'guidelines' && c.version === LEGAL_VERSIONS.guidelines);
-  
-  const hasConsented = hasTerms && hasPrivacy && hasGuidelines;
-
-  return res.json({
-    id: user.id,
-    ageVerified: user.ageVerified,
-    yearCorrected: user.yearCorrected,
-    status: user.status,
-    hasProfile: !!user.profile,
-    hasConsented
-  });
-});
-
+    if (!user || !['ACTIVE', 'MUTED'].includes(user.status) || user.college.status !== 'ACTIVE')
+      return res.status(401).json({ error: 'Account unavailable' });
+    return res.json({
+      id: user.id,
+      ageVerified: user.ageVerified,
+      yearCorrected: user.yearCorrected,
+      status: user.status,
+      hasProfile: !!user.profile,
+      alias: user.profile?.alias,
+      college: user.college.name,
+      hasConsented: hasCurrentConsent(user.consents),
+    });
+  }),
+);
 export default router;

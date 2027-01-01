@@ -1,43 +1,20 @@
-FROM node:20-alpine AS builder
-
+FROM node:24-bookworm-slim AS builder
 WORKDIR /app
-RUN npm install -g pnpm@9
-
-# Copy workspace configs
-COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
-COPY packages/shared/package.json packages/shared/
-COPY apps/web/package.json apps/web/
-
+RUN npm install -g pnpm@11.25.0
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml tsconfig.base.json ./
 COPY packages/shared packages/shared
-RUN pnpm install --frozen-lockfile
-
-# Copy source
+COPY apps/web/package.json apps/web/
+RUN pnpm install --frozen-lockfile --ignore-scripts
 COPY apps/web apps/web
-
-# Build shared and web
-RUN pnpm -r run build
-
-# Production image
-FROM node:20-alpine AS runner
-
+ENV INTERNAL_API_URL=http://api:4000
+RUN pnpm -F web run build
+FROM node:24-bookworm-slim
 WORKDIR /app
-RUN npm install -g pnpm@9
-ENV NODE_ENV production
-
-# Add non-root user
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nextjs
-
-COPY --from=builder /app/apps/web/public ./apps/web/public
-
-# Automatically leverage output traces to reduce image size
-# https://nextjs.org/docs/advanced-features/output-file-tracing
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
-COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
-
-USER nextjs
-
+ENV NODE_ENV=production PORT=3000 HOSTNAME=0.0.0.0
+COPY --from=builder --chown=node:node /app/apps/web/.next/standalone ./
+COPY --from=builder --chown=node:node /app/apps/web/.next/static ./apps/web/.next/static
+COPY --from=builder --chown=node:node /app/apps/web/public ./apps/web/public
+COPY --from=builder --chown=node:node /app/apps/web/content ./apps/web/content
+USER node
 EXPOSE 3000
-ENV PORT 3000
-
-CMD ["node", "apps/web/server.js"]
+CMD ["node","apps/web/server.js"]

@@ -2,7 +2,7 @@ import crypto from 'crypto';
 
 /**
  * Encrypts a string using AES-256-GCM.
- * Requires DATA_ENCRYPTION_KEY (32 bytes / 64 hex chars or 32 char string).
+ * Requires DATA_ENCRYPTION_KEY (exactly 32 UTF-8 bytes).
  */
 export function encrypt(text: string, keyString: string): string {
   if (!text) return text;

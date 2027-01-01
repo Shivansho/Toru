@@ -27,39 +27,87 @@ describe('Socket.IO Server', () => {
 
     try {
       await prisma.$connect();
-      
+
       const college1 = await prisma.college.create({
         data: {
-          name: 'College 1', domains: ['c1'], studentPattern: '.*', staffPattern: '.*', programmeLengths: {}, retentionSettings: {}, status: 'ACTIVE'
-        }
+          name: 'College 1',
+          domains: ['c1'],
+          studentPattern: '.*',
+          staffPattern: '.*',
+          programmeLengths: {},
+          retentionSettings: {},
+          status: 'ACTIVE',
+        },
       });
       const college2 = await prisma.college.create({
         data: {
-          name: 'College 2', domains: ['c2'], studentPattern: '.*', staffPattern: '.*', programmeLengths: {}, retentionSettings: {}, status: 'ACTIVE'
-        }
+          name: 'College 2',
+          domains: ['c2'],
+          studentPattern: '.*',
+          staffPattern: '.*',
+          programmeLengths: {},
+          retentionSettings: {},
+          status: 'ACTIVE',
+        },
       });
 
       userA = await prisma.user.create({
         data: {
-          collegeId: college1.id, emailEncrypted: 'A', emailHash: 'hashA', joiningYear: 2024, branch: 'cs', programme: 'cs',
-          ageVerified: true, consents: { create: { document: 't', version: '1' } }
-        }
+          collegeId: college1.id,
+          emailEncrypted: 'A',
+          emailHash: 'hashA',
+          joiningYear: 2024,
+          branch: 'cs',
+          programme: 'cs',
+          ageVerified: true,
+          consents: {
+            create: ['terms', 'privacy', 'guidelines'].map((document) => ({
+              document,
+              version: 'v1.1',
+            })),
+          },
+          profile: { create: { alias: 'AliasA' } },
+        },
       });
       sessionA = await createSession(userA.id);
 
       userB = await prisma.user.create({
         data: {
-          collegeId: college1.id, emailEncrypted: 'B', emailHash: 'hashB', joiningYear: 2024, branch: 'cs', programme: 'cs',
-          ageVerified: true, consents: { create: { document: 't', version: '1' } }
-        }
+          collegeId: college1.id,
+          emailEncrypted: 'B',
+          emailHash: 'hashB',
+          joiningYear: 2024,
+          branch: 'cs',
+          programme: 'cs',
+          ageVerified: true,
+          consents: {
+            create: ['terms', 'privacy', 'guidelines'].map((document) => ({
+              document,
+              version: 'v1.1',
+            })),
+          },
+          profile: { create: { alias: 'AliasB' } },
+        },
       });
       sessionB = await createSession(userB.id);
 
       userC = await prisma.user.create({
         data: {
-          collegeId: college2.id, emailEncrypted: 'C', emailHash: 'hashC', joiningYear: 2024, branch: 'cs', programme: 'cs',
-          ageVerified: true, consents: { create: { document: 't', version: '1' } }
-        }
+          collegeId: college2.id,
+          emailEncrypted: 'C',
+          emailHash: 'hashC',
+          joiningYear: 2024,
+          branch: 'cs',
+          programme: 'cs',
+          ageVerified: true,
+          consents: {
+            create: ['terms', 'privacy', 'guidelines'].map((document) => ({
+              document,
+              version: 'v1.1',
+            })),
+          },
+          profile: { create: { alias: 'AliasC' } },
+        },
       });
       sessionC = await createSession(userC.id);
     } catch (e) {
@@ -81,8 +129,8 @@ describe('Socket.IO Server', () => {
   const connectClient = (sessionId: string) => {
     return Client(`http://localhost:${port}`, {
       extraHeaders: {
-        cookie: `sessionId=${sessionId}`
-      }
+        cookie: `sessionId=${sessionId}`,
+      },
     });
   };
 
@@ -113,10 +161,11 @@ describe('Socket.IO Server', () => {
       const clientC = connectClient(sessionC);
 
       clientA.on('online-count', (count) => {
-        if (count === 1) { // Just A
+        if (count === 1) {
+          // Just A
           const clientB = connectClient(sessionB);
           clientB.on('connect', () => {});
-          
+
           clientA.on('online-count', (countAfterB) => {
             if (countAfterB === 2) {
               clientA.disconnect();
@@ -166,7 +215,7 @@ describe('Socket.IO Server', () => {
         client.emit('match:skip');
         client.emit('match:cancel');
         client.emit('match:leave');
-        
+
         setTimeout(() => {
           client.disconnect();
           resolve();

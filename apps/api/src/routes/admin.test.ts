@@ -4,23 +4,15 @@ import { app } from '../index';
 import { PrismaClient } from '@prisma/client';
 import { redisClient } from '../redis';
 import crypto from 'crypto';
-// No otplib import
-import { vi } from 'vitest';
-
-vi.mock('otplib', () => {
-  return {
-    authenticator: {
-      generateSecret: () => 'SECRET123',
-      generate: () => '123456',
-      verify: (opts: any) => opts.token === '123456'
-    }
-  };
-});
+import { generateSecret, generateSync } from 'otplib';
+import { encrypt, hashEmail as digest } from '../crypto';
+import { EMAIL_HASH_PEPPER, DATA_ENCRYPTION_KEY } from '../config';
+import { hashPassword } from '../services/password';
 import { withAudit } from '../services/audit';
 
 const prisma = new PrismaClient();
 
-const hashEmail = (email: string) => crypto.createHash('sha256').update(email).digest('hex');
+const hashEmail = (email: string) => digest(email, EMAIL_HASH_PEPPER);
 
 describe('Admin Foundation', () => {
   let superadminId: string;
@@ -34,11 +26,18 @@ describe('Admin Foundation', () => {
     const mHash = hashEmail('mod@admin.com');
     const noneHash = hashEmail('none@admin.com');
 
-    totpSecret = 'SECRET123';
+    totpSecret = generateSecret();
 
-    const s = await prisma.admin.create({ data: { emailHash: sHash, role: 'superadmin', totpEnabled: true, totpSecret } });
+    const s = await prisma.admin.create({
+      data: {
+        emailHash: sHash,
+        role: 'superadmin',
+        totpEnabled: true,
+        totpSecret: encrypt(totpSecret, DATA_ENCRYPTION_KEY),
+      },
+    });
     superadminId = s.id;
-    
+
     const m = await prisma.admin.create({ data: { emailHash: mHash, role: 'moderator' } });
     modId = m.id;
 
@@ -79,7 +78,9 @@ describe('Admin Foundation', () => {
 
   it('audit helper rejects empty reasons', async () => {
     await expect(
-      withAudit(prisma, superadminId, 'TEST', 'test_target', '', async (tx) => { return true; })
+      withAudit(prisma, superadminId, 'TEST', 'test_target', '', async (tx) => {
+        return true;
+      }),
     ).rejects.toThrow('Audit reason cannot be empty');
   });
 
@@ -89,41 +90,50 @@ describe('Admin Foundation', () => {
     });
     expect(res).toBe('success');
 
-    const log = await prisma.auditLog.findFirst({ where: { adminId: superadminId, action: 'TEST_ACTION' } });
+    const log = await prisma.auditLog.findFirst({
+      where: { adminId: superadminId, action: 'TEST_ACTION' },
+    });
     expect(log).not.toBeNull();
     expect(log!.reason).toBe('Because');
   });
 
   describe('TOTP Flow', () => {
     it('requires TOTP if enabled during login', async () => {
-      // 1. request OTP
-      await request(app).post('/admin/auth/request-otp').send({ email: 'super@admin.com' });
-      
-      const otp = await prisma.otpCode.findUnique({ where: { emailHash: hashEmail('super@admin.com') } });
-      expect(otp).not.toBeNull();
-      
-      // Since code is random, we have to bypass or get it. In a real test, we would intercept the email or mock crypto.
-      // Let's just create a known one.
-      const code = '123456';
-      const codeHash = crypto.createHash('sha256').update(code).digest('hex');
-      await prisma.otpCode.update({ where: { emailHash: hashEmail('super@admin.com') }, data: { codeHash, attempts: 0 } });
-
+      const password = crypto.randomBytes(24).toString('hex');
+      process.env.ADMIN_BOOTSTRAP_EMAIL = 'super@admin.com';
+      process.env.ADMIN_PASSWORD_HASH = await hashPassword(password);
+      await request(app)
+        .post('/admin/auth/login')
+        .send({ email: 'mod@admin.com', password })
+        .expect(401);
+      await request(app)
+        .post('/admin/auth/login')
+        .send({ email: 'super@admin.com', password: password + '!' })
+        .expect(401);
       // 2. verify without TOTP -> should fail
-      const res1 = await request(app).post('/admin/auth/verify-otp').send({ email: 'super@admin.com', code });
+      const res1 = await request(app)
+        .post('/admin/auth/login')
+        .send({ email: 'super@admin.com', password });
       expect(res1.status).toBe(401);
-      expect(res1.body.error).toBe('TOTP required');
+      expect(res1.body.error).toContain('authenticator');
 
       // 3. verify with wrong TOTP -> should fail
-      const res2 = await request(app).post('/admin/auth/verify-otp').send({ email: 'super@admin.com', code, totp: '000000' });
+      const res2 = await request(app)
+        .post('/admin/auth/login')
+        .send({ email: 'super@admin.com', password, totp: 'wrong' });
       expect(res2.status).toBe(401);
-      expect(res2.body.error).toBe('Invalid TOTP');
+      expect(res2.body.error).toContain('authenticator');
 
       // 4. verify with valid TOTP -> should succeed
-      const validTotp = '123456';
-      const res3 = await request(app).post('/admin/auth/verify-otp').send({ email: 'super@admin.com', code, totp: validTotp });
+      const validTotp = generateSync({ secret: totpSecret });
+      const res3 = await request(app)
+        .post('/admin/auth/login')
+        .send({ email: 'super@admin.com', password, totp: validTotp });
       expect(res3.status).toBe(200);
       expect(res3.body.message).toBe('Authenticated');
-      expect(res3.headers['set-cookie'].some((c: string) => c.includes('adminSessionId='))).toBe(true);
+      expect(
+        [res3.headers['set-cookie']].flat().some((c: string) => c.includes('adminSessionId=')),
+      ).toBe(true);
     });
   });
 });

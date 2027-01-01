@@ -1,27 +1,9 @@
 ---
-version: "v1.0"
-effectiveDate: "2026-10-08"
+version: "v1.1"
+effectiveDate: "2027-01-02"
 ---
-# Terms of Use
-
-*This document is a DRAFT skeleton. Binding legal wording must be provided by a qualified lawyer.*
-
-## 1. Acceptance of Terms
-- [LAWYER TO COMPLETE]: Describe how using the platform constitutes agreement to these terms.
-- [LAWYER TO COMPLETE]: Define the target audience (verified college students in India).
-
-## 2. User Responsibilities
-- [LAWYER TO COMPLETE]: Prohibited behaviors (e.g., harassment, hate speech, spam).
-- [LAWYER TO COMPLETE]: Responsibilities for maintaining the confidentiality of OTPs and sessions.
-- [LAWYER TO COMPLETE]: Prohibition on attempting to deanonymize other users.
-
-## 3. Platform Rights
-- [LAWYER TO COMPLETE]: Right to suspend or terminate accounts without notice for violations.
-- [LAWYER TO COMPLETE]: Right to modify these terms.
-
-## 4. Limitation of Liability
-- [LAWYER TO COMPLETE]: Disclaimer of warranties (as-is service).
-- [LAWYER TO COMPLETE]: Limitation of liability regarding user-generated content.
-
-## 5. Governing Law and Jurisdiction
-- [LAWYER TO COMPLETE]: State that Indian law applies, and specify the jurisdiction (e.g., courts of Mumbai).
+# Terms of use
+Use Toru only if you are 18 or older and currently enrolled in an eligible programme. Use your own university address and accurate information. Keep your login link and password private.
+Toru is run independently. The university name identifies which student addresses can register. Participation does not imply university sponsorship.
+You are responsible for your messages. Follow the community guidelines. The administrator can review reported messages, restrict access, mute, suspend or deactivate accounts. To ask for a review, contact the administrator through Help and complaints.
+You can stop using Toru at any time. Signing out ends a session. Contact the administrator separately if you want your data removed.

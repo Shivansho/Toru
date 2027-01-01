@@ -1,11 +1,21 @@
-# Campus Anonymous Chat
+# Toru
 
-A verified, anonymous, **text-only** chat platform for college students. Only students with a valid college email can enter, everyone appears under a random alias, and the platform is built **multi-tenant from day one** so that a second campus is a configuration change, not a rewrite.
+Toru is an 18+ mobile-friendly campus chat web app. Students verify their college email, choose a random alias, join a campus room and match one to one. Other students see an alias. The platform retains the encrypted email for account safety.
 
-> **Status:** prototype in planning. This repository starts as a specification. The build is driven by the prompt pack in [`docs/BUILD_PROMPTS.md`](docs/BUILD_PROMPTS.md).
-> **Working title:** rename freely. Nothing in the design depends on the name.
+**Start here** · [Run locally](docs/RUN_LOCALLY.md) · [Run tests](docs/TESTING.md) · [Self-host for GLA](docs/DEPLOYMENT.md) · [Authentication](docs/AUTHENTICATION.md)
 
----
+## Implemented on this branch
+
+- Next.js student and admin screens, Express API, Socket.IO, PostgreSQL and Redis.
+- College and cohort validation, one-time email verification link, password login and recovery, age gate, alias and versioned consent. New student registration stays in Redis for up to ten minutes before the age check. Successful verification creates a two-hour session.
+- Campus messages, one-to-one matching, typing, recent chats, reporting, blocking and session logout. The server encrypts private messages at rest. Campus messages are stored as text.
+- Separate owner login with a generated password, optional authenticator verification, role checks, moderation, settings and audit records.
+
+The self-hosted pilot defaults to GLA University, cs and cse, four years each. Verify your mail service, campus settings, notices, backups and moderation process before admitting students.
+
+## Original product specification
+
+The remaining sections describe the design and possible future work. The linked setup and deployment guides above take precedence. Checklist items are goals and do not certify the implementation.
 
 ## Table of contents
 
@@ -22,7 +32,7 @@ A verified, anonymous, **text-only** chat platform for college students. Only st
 11. [Privacy and data retention](#11-privacy-and-data-retention)
 12. [Security checklist](#12-security-checklist)
 13. [Legal and compliance (India)](#13-legal-and-compliance-india)
-14. [Developer setup (planned)](#14-developer-setup-planned)
+14. [Developer setup](#14-developer-setup)
 15. [Environment variables](#15-environment-variables)
 16. [Roadmap](#16-roadmap)
 17. [Contributing and repository hygiene](#17-contributing-and-repository-hygiene)
@@ -156,9 +166,12 @@ sequenceDiagram
   API->>E: send one-time code
   U->>W: enters code
   W->>API: verify code
-  API->>DB: create or find user, derive year and branch
-  API-->>W: session cookie
-  W->>U: age gate, then alias and consent
+  API->>DB: find existing user and check eligibility
+  API-->>W: temporary registration or existing session cookie
+  W->>API: age check for new registration
+  API->>DB: create eligible adult account
+  API-->>W: session cookie for new account
+  W->>U: complete alias and consent
 ```
 
 ## 7. Architecture
@@ -338,41 +351,13 @@ This is a checklist, **not legal advice**. Get a technology or IT lawyer to revi
 
 **Documents to publish before real users arrive:** Terms of Use, Privacy Policy with a consent notice, Community Guidelines, Grievance Officer page, data retention schedule, law-enforcement and takedown procedure, incident-response plan.
 
-## 14. Developer setup (planned)
+## 14. Developer setup
 
-These steps become valid once prompts 1 and 2 in `docs/BUILD_PROMPTS.md` are complete.
-
-```bash
-# prerequisites: Node.js LTS, pnpm, Docker
-git clone <your-repo-url>
-cd campus-anon-chat
-cp .env.example .env          # fill in local values only
-docker compose up -d          # PostgreSQL, Redis, Mailpit
-pnpm install
-pnpm db:migrate
-pnpm db:seed                  # fake colleges, fake users, fake reports
-pnpm dev                      # web and api in watch mode
-```
-
-- Mailpit shows sent OTP emails locally, so no real email is needed in development.
-- Seed data must use **fake** names and addresses only.
+Follow [the local setup guide](docs/RUN_LOCALLY.md). It includes synthetic accounts for two students and a superadmin.
 
 ## 15. Environment variables
 
-| Variable | Purpose |
-|---|---|
-| `DATABASE_URL` | PostgreSQL connection string |
-| `REDIS_URL` | Redis connection string |
-| `SESSION_SECRET` | Signs session cookies |
-| `DATA_ENCRYPTION_KEY` | Application-level encryption for emails and transcripts |
-| `EMAIL_HASH_PEPPER` | Secret used when hashing emails |
-| `SMTP_URL` or `RESEND_API_KEY` | Email delivery |
-| `APP_BASE_URL` | Public URL of the web app |
-| `ALLOWED_ORIGINS` | CORS allow-list |
-| `ADMIN_BOOTSTRAP_EMAIL` | First superadmin, created by the seed script |
-| `NODE_ENV`, `LOG_LEVEL` | Runtime settings |
-
-Real values live only in your environment or a secrets manager. `.env.example` lists names with dummy values.
+Use [.env.example](.env.example) and [deployment notes](docs/DEPLOYMENT.md). Never commit real environment files.
 
 ## 16. Roadmap
 

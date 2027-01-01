@@ -1,75 +1,36 @@
-# How to Run Toru Locally
+# Run Toru on your computer
 
-Toru is a monorepo containing a Next.js App Router frontend and a Node.js/Express backend. To run the full stack locally on your machine, follow these instructions.
+Toru is a browser-based, 18+ campus chat app. You need Node.js 24, pnpm 11.25 and Docker Compose. Run the commands from the project root.
 
-## Prerequisites
+## First launch
 
-Before starting, ensure you have the following installed on your machine:
-- **Node.js** (v18 or higher)
-- **pnpm** (install via `npm install -g pnpm`)
-- **Docker Desktop** (required for running the database and cache)
-
-## Step 1: Start the Docker Infrastructure
-
-The backend relies on three external services:
-1. **PostgreSQL** (The main relational database)
-2. **Redis** (Used for rate-limiting and matchmaking queues)
-3. **Mailpit** (A local email server to catch verification emails)
-
-Open your terminal in the root directory of the project and run:
-
-```powershell
-docker compose up -d
-```
-*(The `-d` flag runs them in the background so your terminal remains free).*
-
-## Step 2: Initialize the Database
-
-With the database running, you need to apply the schemas (tables) defined in the Prisma ORM.
-
-```powershell
-pnpm exec prisma db push
+```sh
+pnpm install --frozen-lockfile
+pnpm run local:env
+docker compose up -d --wait
+pnpm exec prisma generate
+pnpm run db:setup
+pnpm run db:seed
+pnpm dev
 ```
 
-If you want to visually inspect the data in your database, you can open Prisma Studio:
-```powershell
-pnpm exec prisma studio
-```
-*(This will open a UI in your browser at `http://localhost:5555`)*
+The environment script creates random local keys and refuses to overwrite an existing .env. Keep those keys across restarts. Database setup syncs a **fresh development database** and installs the append-only audit trigger. Seed once on an empty local database. Never run these demo commands against a live database.
 
-## Step 3: Start the Backend (API Server)
+## Try both sides of chat
 
-The backend Express server handles authentication and real-time chat websockets. 
+1. Open [Toru](http://localhost:3000/login) and select **Create account**. Enter `river.demo_cs.26@college.example`. The last two digits represent the joining year, so choose a recent cohort if necessary.
+2. Open [Mailpit](http://localhost:8025) on the same machine and open the latest verification link for your test student in the same browser profile. Choose a Toru password of at least 15 characters.
+3. Complete the age check, choose a generated alias and review the documents. An under-18 result blocks activation for 24 hours for that email.
+4. Use a second browser profile or private window with `sky.demo_cs.26@college.example`. Exchange messages in the campus room. Choose **One to one** and **Find someone** in both windows to match. Ending a conversation excludes an immediate rematch for ten minutes.
+5. Use **Safety** in private chat or the menu next to a campus message to report or block. Sign in separately at [Admin](http://localhost:3000/admin/login) with `superadmin@college.example` and the generated password in .env.owner to review reports.
 
-Open a **new terminal tab/window** and run:
+Use localhost consistently in the browser. Cookie scope and Socket.IO origin checks depend on the host. The web app proxies /api to Express on port 4000. Local chat connects to that same API on port 4000. Restrict Mailpit to your own machine.
 
-```powershell
-pnpm -F api run dev
-```
+## Later launches
 
-*(You will see logs indicating the server is running on `http://localhost:4000`)*
-
-## Step 4: Start the Frontend (Web App)
-
-The frontend is a Next.js application. 
-
-Open a **third terminal tab/window** and run:
-
-```powershell
-pnpm -F web run dev
+```sh
+docker compose up -d --wait
+pnpm dev
 ```
 
-*(This compiles the UI and starts a server on `http://localhost:3000`)*
-
-## Step 5: Test the Application
-
-1. Open your web browser and navigate to [http://localhost:3000](http://localhost:3000).
-2. Enter an email address (e.g., `student_cs.24@college.example` if configured, or any testing email format your app expects).
-3. To find the OTP code sent by the app, navigate to your local Mailpit dashboard at [http://localhost:8025](http://localhost:8025).
-4. Enter the code to log in!
-
-### Testing the "Mobile" Version
-Because Toru is a Progressive Web App (PWA):
-1. In Google Chrome, press `F12` to open Developer Tools.
-2. Click the "Toggle Device Toolbar" icon (or press `Ctrl+Shift+M`).
-3. Select a phone model (like iPhone 14 Pro) from the dropdown at the top to simulate the mobile experience.
+Stop the development processes with Ctrl+C, then run `docker compose stop`. Keep the database volume and .env together. If the API cannot start, check the secret lengths, database schema, Redis, SMTP and allowed origin. See [testing](TESTING.md) for the separate test databases.

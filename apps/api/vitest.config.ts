@@ -3,11 +3,15 @@ export default defineConfig({
   test: {
     fileParallelism: false,
     poolOptions: {
-      threads: { singleThread: true }
+      threads: { singleThread: true },
     },
     env: {
       ENCRYPTION_KEY: '12345678901234567890123456789012',
-      JWT_SECRET: 'testsecret'
+      DATA_ENCRYPTION_KEY: '12345678901234567890123456789012',
+      EMAIL_HASH_PEPPER: 'p'.repeat(32),
+      SESSION_SECRET: 's'.repeat(32),
+      SMTP_HOST: '127.0.0.1',
+      SMTP_PORT: '1025',
     },
     setupFiles: ['./test-setup.ts'],
     coverage: {
@@ -16,7 +20,7 @@ export default defineConfig({
       lines: 70,
       functions: 70,
       branches: 60,
-      statements: 70
-    }
-  }
+      statements: 70,
+    },
+  },
 });

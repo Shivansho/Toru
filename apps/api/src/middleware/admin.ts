@@ -4,14 +4,6 @@ import { redisClient } from '../redis';
 
 const prisma = new PrismaClient();
 
-// Add adminRole to Request type
-declare module 'express-serve-static-core' {
-  interface Request {
-    adminRole?: string;
-    adminId?: string;
-  }
-}
-
 export const requireAdmin = async (req: Request, res: Response, next: NextFunction) => {
   const adminSessionId = req.cookies.adminSessionId;
   if (!adminSessionId) {
@@ -31,6 +23,12 @@ export const requireAdmin = async (req: Request, res: Response, next: NextFuncti
 
     // Renew idle timeout
     await redisClient.expire(`admin_session:${adminSessionId}`, 3600);
+    res.cookie('adminSessionId', adminSessionId, {
+      httpOnly: true,
+      sameSite: 'strict',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 3600000,
+    });
 
     req.adminId = admin.id;
     req.adminRole = admin.role;

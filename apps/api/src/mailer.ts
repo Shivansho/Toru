@@ -10,14 +10,22 @@ export const mailer = nodemailer.createTransport({
   host: smtpHost,
   port: smtpPort,
   secure: smtpPort === 465,
+  requireTLS: process.env.NODE_ENV === 'production' && smtpPort !== 465,
+  connectionTimeout: 10000,
+  socketTimeout: 15000,
   auth: smtpUser ? { user: smtpUser, pass: smtpPass } : undefined,
 });
 
-export async function sendOtpEmail(to: string, otp: string) {
+export async function sendAccountLink(to: string, link: string, reset: boolean) {
+  const action = reset ? 'Reset your Toru password' : 'Verify your college email';
   await mailer.sendMail({
     from: mailFrom,
-    to, // Note: We only send to the actual email, but it won't be logged by Pino unless we specifically log it.
-    subject: 'Your Login Code',
-    text: `Your one-time login code is: ${otp}\nThis code expires in 10 minutes.`,
+    to,
+    subject: action,
+    text:
+      action +
+      ' by opening this private link within 15 minutes.\n\n' +
+      link +
+      '\n\nNever forward this link. If you did not request it, ignore this message.',
   });
 }

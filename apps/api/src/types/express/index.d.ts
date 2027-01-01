@@ -1,8 +1,11 @@
-import 'express';
-
-declare module 'express-serve-static-core' {
-  interface Request {
-    userId?: string;
-    adminId?: string;
+export {};
+declare global {
+  namespace Express {
+    interface Request {
+      userId?: string;
+      collegeId?: string;
+      adminId?: string;
+      adminRole?: string;
+    }
   }
 }

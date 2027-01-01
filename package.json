@@ -8,8 +8,10 @@
     "typecheck": "pnpm -r run typecheck",
     "test": "pnpm -r run test",
     "db:migrate": "prisma migrate dev && tsx prisma/setup-triggers.ts",
-    "db:seed": "prisma db seed",
-    "prepare": "husky"
+    "db:seed": "node --env-file-if-exists=.env --import tsx prisma/seed.ts",
+    "prepare": "husky",
+    "local:env": "node scripts/local-env.mjs",
+    "db:setup": "prisma db push && node --env-file-if-exists=.env --import tsx prisma/setup-triggers.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

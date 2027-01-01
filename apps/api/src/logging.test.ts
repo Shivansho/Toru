@@ -8,8 +8,8 @@ describe('Logging Redaction', () => {
     const stdoutSpy = vi.spyOn(process.stdout, 'write');
 
     await request(app)
-      .post('/auth/request-otp')
-      .send({ email: 'supersecret@college.example' });
+      .post('/auth/request-link')
+      .send({ purpose:'register',email: 'supersecret@college.example' });
 
     // Let pino flush
     await new Promise(r => setTimeout(r, 50));

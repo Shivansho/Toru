@@ -46,12 +46,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install pnpm
-        uses: pnpm/action-setup@v3
+        uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 11.25.0
 
       - name: Get pnpm store directory
         shell: bash
@@ -79,29 +79,24 @@ jobs:
       - name: Dependency Audit
         run: pnpm audit --prod --audit-level critical
 
+      - name: Prepare isolated database
+        run: |
+          pnpm exec prisma generate
+          pnpm run db:setup
+        env:
+          DATABASE_URL: postgresql://toru:password@127.0.0.1:5432/toru_test?connection_limit=3
+
       - name: Lint
         run: pnpm run lint
 
       - name: Typecheck
         run: pnpm run typecheck
 
-      - name: Prisma Generate & Migrate
-        run: |
-          pnpm -F api exec prisma generate
-          pnpm -F api exec prisma migrate deploy
-        env:
-          DATABASE_URL: postgresql://toru:password@localhost:5432/toru_test
-
-      - name: Run Tests
+      - name: Run tests
         run: pnpm run test
         env:
-          DATABASE_URL: postgresql://toru:password@localhost:5432/toru_test
-          REDIS_URL: redis://localhost:6379
-          JWT_SECRET: supersecretjwt
-          ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef
-          MAIL_HOST: localhost
-          MAIL_PORT: 1025
-          ALLOWED_ORIGINS: http://localhost:3000
+          DATABASE_URL: postgresql://toru:password@127.0.0.1:5432/toru_test?connection_limit=3
+          REDIS_URL: redis://127.0.0.1:6379/14
 
       - name: Build
         run: pnpm run build

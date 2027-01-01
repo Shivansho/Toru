@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/.next
+**/.env*
+**/dist
+**/coverage
+**/playwright-report
+**/test-results
+*.dump
+*.log
+
+backups
+.env*
+**/*.tsbuildinfo
