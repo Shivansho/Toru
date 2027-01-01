@@ -1,3 +1,4 @@
+import { SESSION_SECRET } from '../config';
 import crypto from 'crypto';
 import cryptoRandomString from 'crypto-random-string';
 import { redisClient } from '../redis';
@@ -10,12 +11,15 @@ export function generateOtp(): string {
   return cryptoRandomString({ length: 6, type: 'numeric' });
 }
 
-export function hashOtp(code: string): string {
-  return crypto.createHash('sha256').update(code).digest('hex');
+export function hashOtp(code: string, context: string): string {
+  return crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(context + ':' + code)
+    .digest('hex');
 }
 
-export function verifyOtpHash(storedHash: string, providedCode: string): boolean {
-  const attemptHash = hashOtp(providedCode);
+export function verifyOtpHash(storedHash: string, providedCode: string, context: string): boolean {
+  const attemptHash = hashOtp(providedCode, context);
   const buf1 = Buffer.from(storedHash, 'hex');
   const buf2 = Buffer.from(attemptHash, 'hex');
   if (buf1.length !== buf2.length) return false;
@@ -48,4 +52,24 @@ export async function destroyAllUserSessions(userId: string) {
 
 export async function getSessionUser(sessionId: string): Promise<string | null> {
   return await redisClient.get(`session:${sessionId}`);
+}
+
+export const sessionCookie = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: 'strict' as const,
+  maxAge: SESSION_EXPIRY * 1000,
+};
+export type Pending = {
+  collegeId: string;
+  emailHash: string;
+  emailEncrypted: string;
+  branch: string;
+  programme: string;
+  joiningYear: number;
+};
+export async function readPending(id?: string): Promise<Pending | null> {
+  if (!id) return null;
+  const json = await redisClient.get('pending:' + id);
+  return json ? JSON.parse(json) : null;
 }

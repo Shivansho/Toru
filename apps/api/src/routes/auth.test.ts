@@ -27,8 +27,8 @@ describe('Auth Endpoints', () => {
           programmeLengths: { cs: 4 },
           retentionSettings: {},
           status: 'ACTIVE',
-          featureFlags: {}
-        }
+          featureFlags: {},
+        },
       });
       collegeId = college.id;
 
@@ -41,8 +41,8 @@ describe('Auth Endpoints', () => {
           joiningYear: 2024,
           branch: 'cs',
           programme: 'cs',
-          status: 'BANNED'
-        }
+          status: 'BANNED',
+        },
       });
     } catch (e) {
       console.warn('DB not reachable, tests will fail or be skipped depending on logic.', e);
@@ -69,13 +69,15 @@ describe('Auth Endpoints', () => {
   });
 
   it('responds generic success even for staff or wrong domains, sending no email', async () => {
-    const res1 = await request(app).post('/auth/request-otp').send({ email: 'dr.smith@college.example' });
+    const res1 = await request(app)
+      .post('/auth/request-otp')
+      .send({ email: 'dr.smith@college.example' });
     expect(res1.status).toBe(200);
     expect(res1.body.message).toContain('active student');
 
     const res2 = await request(app).post('/auth/request-otp').send({ email: 'john@gmail.com' });
     expect(res2.status).toBe(200);
-    
+
     // Check that no OTP was generated
     const count = await prisma.otpCode.count();
     expect(count).toBe(0);
@@ -99,16 +101,18 @@ describe('Auth Endpoints', () => {
 
     const otpRec = await prisma.otpCode.findUnique({ where: { emailHash: hash } });
     expect(otpRec?.attempts).toBe(1);
-    
+
     // Fail 4 more times
-    for (let i=0; i<4; i++) {
+    for (let i = 0; i < 4; i++) {
       await request(app).post('/auth/verify-otp').send({ email: testEmail, code: '000000' });
     }
 
     // Now it should be deleted
-    const resLimit = await request(app).post('/auth/verify-otp').send({ email: testEmail, code: '000000' });
+    const resLimit = await request(app)
+      .post('/auth/verify-otp')
+      .send({ email: testEmail, code: '000000' });
     expect(resLimit.status).toBe(401);
-    
+
     const otpRecAfter = await prisma.otpCode.findUnique({ where: { emailHash: hash } });
     expect(otpRecAfter).toBeNull();
   });
@@ -129,18 +133,20 @@ describe('Auth Endpoints', () => {
     // We already made a few requests. Let's hit it quickly.
     const promises = [];
     for (let i = 0; i < 6; i++) {
-      promises.push(request(app).post('/auth/request-otp').send({ email: 'spam_cs.24@college.example' }));
+      promises.push(
+        request(app).post('/auth/request-otp').send({ email: 'spam_cs.24@college.example' }),
+      );
     }
     const results = await Promise.all(promises);
-    const tooMany = results.find(r => r.status === 429);
+    const tooMany = results.find((r) => r.status === 429);
     // Depending on previous tests, it might block. We just check if one of them is 429.
-    if (tooMany) {
-      expect(tooMany.status).toBe(429);
-    }
+    expect(tooMany?.status).toBe(429);
   });
 
   it('blocks banned users neutrally', async () => {
-    const res = await request(app).post('/auth/request-otp').send({ email: 'banned_cs.24@college.example' });
+    const res = await request(app)
+      .post('/auth/request-otp')
+      .send({ email: 'banned_cs.24@college.example' });
     expect(res.status).toBe(200);
     expect(res.body.message).toContain('active student');
 

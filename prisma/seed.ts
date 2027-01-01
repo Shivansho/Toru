@@ -3,8 +3,8 @@ import { hashEmail, encrypt } from '../apps/api/src/crypto';
 
 const prisma = new PrismaClient();
 
-const DATA_ENCRYPTION_KEY = process.env.DATA_ENCRYPTION_KEY || '12345678901234567890123456789012';
-const EMAIL_HASH_PEPPER = process.env.EMAIL_HASH_PEPPER || 'some-secret-pepper';
+import { DATA_ENCRYPTION_KEY, EMAIL_HASH_PEPPER } from '../apps/api/src/config';
+if (process.env.NODE_ENV === 'production') throw Error('Demo seed is local only');
 const ADMIN_BOOTSTRAP_EMAIL = process.env.ADMIN_BOOTSTRAP_EMAIL || 'superadmin@college.example';
 
 async function main() {
@@ -13,27 +13,27 @@ async function main() {
   // 1. Create a Fake College
   const college = await prisma.college.create({
     data: {
-      name: 'Fake University of Tech',
+      name: 'Cedar University',
       domains: ['college.example'],
-      studentPattern: '^[a-z]+\\.[a-z]+_(cs|ee|me)\\.h?\\d{2}@college\\.example$',
+      studentPattern: '^[a-z0-9]+\\.[a-z]+_(?<branch>cs|ee|me)\\.h?(?<yy>\\d{2})@college\\.example$',
       staffPattern: '^[a-z]+\\.[a-z]+@college\\.example$',
       programmeLengths: {
         cs: 4,
         ee: 4,
         me: 4,
         bba: 3,
-        arch: 5
+        arch: 5,
       },
       retentionSettings: {
         transcripts: 30,
         globalMessages: 30,
-        reports: 365
+        reports: 365,
       },
       status: 'ACTIVE',
       featureFlags: {
-        enableTopicRooms: false
-      }
-    }
+        enableTopicRooms: false,
+      },
+    },
   });
 
   console.log('Created College:', college.name);
@@ -56,16 +56,16 @@ async function main() {
       status: UserStatus.ACTIVE,
       profile: {
         create: {
-          alias: 'SuperModerator99'
-        }
+          alias: 'SuperModerator99',
+        },
       },
       adminRole: {
         create: {
           role: 'superadmin',
-          emailHash: adminEmailHash
-        }
-      }
-    }
+          emailHash: adminEmailHash,
+        },
+      },
+    },
   });
 
   console.log('Created Admin User:', adminUser.id);
@@ -96,15 +96,15 @@ async function main() {
         status: UserStatus.ACTIVE,
         profile: {
           create: {
-            alias: `FakeStudent${i}`
-          }
+            alias: `FakeStudent${i}`,
+          },
         },
         preference: {
           create: {
-            yearFilter: []
-          }
-        }
-      }
+            yearFilter: [],
+          },
+        },
+      },
     });
     users.push(user);
   }
@@ -118,21 +118,21 @@ async function main() {
       userAId: users[0].id,
       userBId: users[1].id,
       startedAt: new Date(Date.now() - 3600 * 1000), // 1 hour ago
-      endedAt: new Date(Date.now() - 1800 * 1000),   // 30 mins ago
+      endedAt: new Date(Date.now() - 1800 * 1000), // 30 mins ago
       locked: true,
       messages: {
         create: [
           {
             senderId: users[0].id,
-            body: encrypt('Hi there, this is a fake message', DATA_ENCRYPTION_KEY)
+            body: encrypt('Hi there, this is a fake message', DATA_ENCRYPTION_KEY),
           },
           {
             senderId: users[1].id,
-            body: encrypt('Hello! This is a terrible toxic message.', DATA_ENCRYPTION_KEY)
-          }
-        ]
-      }
-    }
+            body: encrypt('Hello! This is a terrible toxic message.', DATA_ENCRYPTION_KEY),
+          },
+        ],
+      },
+    },
   });
 
   await prisma.report.create({
@@ -143,15 +143,15 @@ async function main() {
       reason: 'toxic behavior',
       priority: 2,
       status: ReportStatus.OPEN,
-    }
+    },
   });
-  
+
   await prisma.globalMessage.create({
     data: {
       collegeId: college.id,
       userId: users[2].id,
-      body: 'Hello global chat!'
-    }
+      body: 'Hello global chat!',
+    },
   });
 
   console.log('Created fake sessions and reports');

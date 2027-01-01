@@ -16,35 +16,101 @@ describe('Reporting & Blocking System', () => {
 
   beforeAll(async () => {
     college = await prisma.college.create({
-      data: { name: 'Report College', domains: ['r.c'], studentPattern: '.*', staffPattern: '.*', programmeLengths: {}, retentionSettings: { recentChatsHours: 72, chatSessions: 3 }, status: 'ACTIVE' }
+      data: {
+        name: 'Report College',
+        domains: ['r.c'],
+        studentPattern: '.*',
+        staffPattern: '.*',
+        programmeLengths: {},
+        retentionSettings: { recentChatsHours: 72, chatSessions: 3 },
+        status: 'ACTIVE',
+      },
     });
 
     userA = await prisma.user.create({
-      data: { collegeId: college.id, emailEncrypted: 'A', emailHash: 'r_A', joiningYear: 2024, branch: 'cs', programme: 'cs', ageVerified: true, profile: { create: { alias: 'Reporter' } } }
+      data: {
+        collegeId: college.id,
+        emailEncrypted: 'A',
+        emailHash: 'r_A',
+        joiningYear: 2024,
+        branch: 'cs',
+        programme: 'cs',
+        ageVerified: true,
+        consents: {
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+        },
+        profile: { create: { alias: 'Reporter' } },
+      },
     });
     sessionA = await createSession(userA.id);
 
     userB = await prisma.user.create({
-      data: { collegeId: college.id, emailEncrypted: 'B', emailHash: 'r_B', joiningYear: 2024, branch: 'cs', programme: 'cs', ageVerified: true, profile: { create: { alias: 'Reported' } } }
+      data: {
+        collegeId: college.id,
+        emailEncrypted: 'B',
+        emailHash: 'r_B',
+        joiningYear: 2024,
+        branch: 'cs',
+        programme: 'cs',
+        ageVerified: true,
+        consents: {
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+        },
+        profile: { create: { alias: 'Reported' } },
+      },
     });
     sessionB = await createSession(userB.id);
 
     userC = await prisma.user.create({
-      data: { collegeId: college.id, emailEncrypted: 'C', emailHash: 'r_C', joiningYear: 2024, branch: 'cs', programme: 'cs', ageVerified: true, profile: { create: { alias: 'UserC' } } }
+      data: {
+        collegeId: college.id,
+        emailEncrypted: 'C',
+        emailHash: 'r_C',
+        joiningYear: 2024,
+        branch: 'cs',
+        programme: 'cs',
+        ageVerified: true,
+        consents: {
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+        },
+        profile: { create: { alias: 'UserC' } },
+      },
     });
     sessionC = await createSession(userC.id);
 
     userD = await prisma.user.create({
-      data: { collegeId: college.id, emailEncrypted: 'D', emailHash: 'r_D', joiningYear: 2024, branch: 'cs', programme: 'cs', ageVerified: true, profile: { create: { alias: 'UserD' } } }
+      data: {
+        collegeId: college.id,
+        emailEncrypted: 'D',
+        emailHash: 'r_D',
+        joiningYear: 2024,
+        branch: 'cs',
+        programme: 'cs',
+        ageVerified: true,
+        consents: {
+          create: ['terms', 'privacy', 'guidelines'].map((document) => ({ document, version: 'v1.0' })),
+        },
+        profile: { create: { alias: 'UserD' } },
+      },
     });
 
     const s1 = await prisma.chatSession.create({
-      data: { collegeId: college.id, userAId: userA.id, userBId: userB.id, startedAt: new Date(Date.now() - 71 * 60 * 60 * 1000) }
+      data: {
+        collegeId: college.id,
+        userAId: userA.id,
+        userBId: userB.id,
+        startedAt: new Date(Date.now() - 71 * 60 * 60 * 1000),
+      },
     });
     recentSessionId = s1.id;
 
     const s2 = await prisma.chatSession.create({
-      data: { collegeId: college.id, userAId: userA.id, userBId: userB.id, startedAt: new Date(Date.now() - 73 * 60 * 60 * 1000) }
+      data: {
+        collegeId: college.id,
+        userAId: userA.id,
+        userBId: userB.id,
+        startedAt: new Date(Date.now() - 73 * 60 * 60 * 1000),
+      },
     });
     oldSessionId = s2.id;
   });
@@ -59,18 +125,20 @@ describe('Reporting & Blocking System', () => {
       await prisma.profile.deleteMany();
       await prisma.user.deleteMany();
       await prisma.college.deleteMany();
-    } catch(e) {}
+    } catch (e) {}
   });
 
   it('report filed 71 hours after chat succeeds', async () => {
     const res = await request(app).post('/chat/reports').set('Cookie', `sessionId=${sessionA}`).send({
       reason: 'harassment',
-      sessionId: recentSessionId
+      sessionId: recentSessionId,
     });
     expect(res.status).toBe(200);
     expect(res.body.message).toContain('Thank you');
 
-    const report = await prisma.report.findFirst({ where: { reporterId: userA.id, sessionId: recentSessionId } });
+    const report = await prisma.report.findFirst({
+      where: { reporterId: userA.id, sessionId: recentSessionId },
+    });
     expect(report).not.toBeNull();
     expect(report!.reportedId).toBe(userB.id); // accurately mapped
 
@@ -81,7 +149,7 @@ describe('Reporting & Blocking System', () => {
   it('report filed 73 hours after chat fails', async () => {
     const res = await request(app).post('/chat/reports').set('Cookie', `sessionId=${sessionA}`).send({
       reason: 'harassment',
-      sessionId: oldSessionId
+      sessionId: oldSessionId,
     });
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('too old');
@@ -91,27 +159,33 @@ describe('Reporting & Blocking System', () => {
     // A reports recentSession again
     const res = await request(app).post('/chat/reports').set('Cookie', `sessionId=${sessionA}`).send({
       reason: 'harassment',
-      sessionId: recentSessionId
+      sessionId: recentSessionId,
     });
     expect(res.status).toBe(200); // Silent success
 
-    const count = await prisma.report.count({ where: { reporterId: userA.id, sessionId: recentSessionId } });
+    const count = await prisma.report.count({
+      where: { reporterId: userA.id, sessionId: recentSessionId },
+    });
     expect(count).toBe(1); // Still only 1
   });
 
   it('auto-mute trigger: 3 distinct reporters mute the user', async () => {
     // B was reported by A. Let's get C and D to report B via global messages.
-    const msg1 = await prisma.globalMessage.create({ data: { collegeId: college.id, userId: userB.id, body: 'bad' } });
-    
+    const msg1 = await prisma.globalMessage.create({
+      data: { collegeId: college.id, userId: userB.id, body: 'bad' },
+    });
+
     // C reports B
     await request(app).post('/chat/reports').set('Cookie', `sessionId=${sessionC}`).send({
-      reason: 'spam', globalMessageId: msg1.id
+      reason: 'spam',
+      globalMessageId: msg1.id,
     });
-    
+
     // D reports B
     const sessionD = await createSession(userD.id);
     await request(app).post('/chat/reports').set('Cookie', `sessionId=${sessionD}`).send({
-      reason: 'spam', globalMessageId: msg1.id
+      reason: 'spam',
+      globalMessageId: msg1.id,
     });
 
     const b = await prisma.user.findUnique({ where: { id: userB.id } });
@@ -125,10 +199,12 @@ describe('Reporting & Blocking System', () => {
     // s1 (recentSessionId) is locked, s2 (oldSessionId) is not.
     // Set both to be older than 3 days just to test retention
     await prisma.chatSession.update({
-      where: { id: recentSessionId }, data: { startedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000) }
+      where: { id: recentSessionId },
+      data: { startedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000) },
     });
     await prisma.chatSession.update({
-      where: { id: oldSessionId }, data: { startedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000) }
+      where: { id: oldSessionId },
+      data: { startedAt: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000) },
     });
 
     await runRetentionJob();
